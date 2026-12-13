@@ -135,6 +135,7 @@ def role_action(uid:int,req:Request,role:str=Form(...)):
     actor=me(req)
     if not manager(actor):raise HTTPException(403,"Нет прав.")
     if role not in ROLES:raise HTTPException(400,"Неизвестная должность.")
+    if role=="Владелец":raise HTTPException(403,"Владелец сайта только один.")
     with connect() as c:
         target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
         if not target:raise HTTPException(404,"Сотрудник не найден.")
