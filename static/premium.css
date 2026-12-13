@@ -24,3 +24,25 @@ body{background:radial-gradient(ellipse at 75% -15%,rgba(32,112,213,.18),transpa
 @media(max-width:900px){.content{padding-right:20px;padding-left:20px}}
 @media(max-width:760px){.sidebar{background:rgba(5,14,27,.99)}.mobile-head{background:rgba(5,14,27,.92)!important;border-bottom:1px solid rgba(112,181,255,.12)}.mobile-nav{backdrop-filter:blur(12px)!important}.content{padding-right:11px!important;padding-left:11px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* ORLS interaction + supplied cursor */
+html,body,button,a,input,select,textarea,label{cursor:url("data:image/webp;base64,UklGRvoDAABXRUJQVlA4WAoAAAAwAAAAHwAAHwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZBTFBI0QAAAA2Au23b8VX0nW03affu2ls9ttk12a7Ntm3bTbZt27gjYgJUDF76nsGskBXa8jxlmLzBwcZlnwABwMLbY4Hw1TAstYUD3bCyag7kE5vKOZBL7s/kQDJ+OZ4DkeDH0BcKRAO0PM8ogKOT8xoHxoGBCxwYBgTNcqAXFj3IgW5UZgsHGvH1xRwoxI+kcSAelznNgYh1Ewmau6wJUK/nGmX+403gYWd7Z3tz++RNFv8qMOV8KwTmTAS4BTngpk6CG7mP/38TwFMAiJ1WWAgH0/bqRgRUAFZQOCAyAQAA8AYAnQEqIAAgAD6dRJpJJaQiITAYCACwE4lsAKkjXvlaeM943IhvdVlc2DE5Tb/PXLNdtt70xUXzPTq8y+MpAAD+9vT2Aelw+d/7DLanQbvj/81Lzqwopwzj8NsuPj/1SXWJAguJ+FvXC/hu6HKqyqmSunDHRO/+y/w0Vt/3B2ofz8Jr/j423/x1HcixREP7ATNZ482n6soU+GpfORNMjKg1Z970eYqJU2gChbJw0Tc6m/Xtk+PH984NIZnVSuo1x2cjxl/6Va1fqi3dPXnvczSPRGgdnjdduHLaKcaoZ8J0/TrPyBs36tPpJfDElFfSTE/9fOQEXswPnW+f53jyKsZ/6iYDWWDSJmMSspCQtF+6ZX9Aoox6skccb/X/XEh3nM2+/hBDbqf1/4lFVthDogAA") 0 0,auto}
+button,.nav-item,.account-btn,.red-btn,.ghost-btn,.btn,.tab,.quick-card,.reference-stat,.person-card{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease,background .22s ease}
+button:hover,.person-card:hover,.quick-card:hover,.reference-stat:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(25,130,255,.16)}
+button:active{transform:translateY(0) scale(.985)}
+.modal:not(.hidden) .modal-card{animation:orlsModalIn .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes orlsModalIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.page{animation:orlsPageIn .35s ease both}
+@keyframes orlsPageIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.nav-item i{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:rgba(70,155,255,.08);font-size:16px}
+.nav-item.active i{background:rgba(70,155,255,.18)}
+.reference-stat i,.quick-card>span{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#126bc0,#092440);border:1px solid rgba(100,180,255,.3);font-size:19px;color:#b9e3ff}
+.role-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid currentColor}
+.role-head{color:#ff777e!important;background:#ff45551a!important}
+.role-deputy{color:#c39aff!important;background:#9652ff18!important}
+.role-senior{color:#ffc36e!important;background:#ffad3218!important}
+.role-instructor{color:#65c9ff!important;background:#289dff18!important}
+.role-trainee{color:#8ee6b4!important;background:#35d58a18!important}
+.upload-tile{transition:transform .2s,border-color .2s,background .2s}
+.upload-tile:hover{transform:translateY(-3px)}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
