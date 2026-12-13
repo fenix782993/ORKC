@@ -9,26 +9,33 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=s=>{if(!s)return '—';try{return new Date(s).toLocaleDateString('ru-RU')}catch{return s}};
 const time=s=>{if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU')}catch{return s}};
 function toast(s){let n=$('#toast');if(!n){n=document.createElement('div');n.id='toast';document.body.append(n)}n.textContent=s;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3200)}
-const apiCache=new Map();const API_CACHE_TTL=20000;
+const apiCache=new Map(),apiPending=new Map();const API_CACHE_TTL=60000;
 async function api(url,opts={}){
  const method=(opts.method||'GET').toUpperCase(),key=url;
  if(method==='GET'){
   const hit=apiCache.get(key);
-  if(hit&&Date.now()-hit.time<API_CACHE_TTL)return hit.data;
+  if(hit){
+   if(Date.now()-hit.time<API_CACHE_TTL)return hit.data;
+   if(!apiPending.has(key))refreshApi(key).catch(()=>{});
+   return hit.data;
+  }
+  if(apiPending.has(key))return apiPending.get(key);
+  return refreshApi(key);
  }
- const r=await fetch(url,{...opts,cache:method==='GET'?'no-store':opts.cache});
- let d={};try{d=await r.json()}catch{}
+ const r=await fetch(url,opts);let d={};try{d=await r.json()}catch{}
  if(!r.ok)throw Error(d.detail||'Ошибка запроса');
- if(method==='GET')apiCache.set(key,{time:Date.now(),data:d});
- else apiCache.clear();
- return d;
+ apiCache.clear();return d;
+}
+function refreshApi(url){
+ const task=(async()=>{const r=await fetch(url,{cache:'no-store'});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Ошибка запроса');apiCache.set(url,{time:Date.now(),data:d});return d})().finally(()=>apiPending.delete(url));
+ apiPending.set(url,task);return task;
 }
 function prefetchAppData(){
  if(!user||user.status!=='approved')return;
  const urls=['/api/roster'];
  if(isManager())urls.push('/api/admin');
  if(user.role==='Стажёр'||user.role==='Инструктор'||user.role==='Старший инструктор'||isManager())urls.push('/api/internship');
- urls.forEach(url=>api(url).catch(()=>{}));
+ urls.forEach(url=>refreshApi(url).catch(()=>{}));
 }
 function formData(o){const f=new FormData();Object.entries(o).forEach(([k,v])=>f.append(k,v));return f}
 function authOpen(mode='login'){$('#authModal').classList.remove('hidden');document.body.classList.add('auth-lock');setAuthMode(mode)}
@@ -75,25 +82,23 @@ function renderProfile(){const u=user;$('#app').innerHTML=shell('ЛИЧНЫЙ К
 
 /* Apply a clear, consistent icon to every dynamically rendered action. */
 const ACTION_ICON_RULES=[
- [/одобр|зачесть|сохранить|принять|отправить|подтвердить|назначить|войти|открыть|сохранить/i,'🛡️'],
- [/отклон|снять|удалить|выйти|отмена|закрыть/i,'⚔️'],
- [/загруз|файл|фото|скрин|аватар/i,'🧩'],
- [/экзамен|стажиров|лекци|практик|провер/i,'♜'],
- [/состав|сотрудник|профил|личное дело|маска/i,'♟'],
- [/заявк|регистрац|вступ|анкета/i,'✉️'],
- [/структур|отдел|руковод|должност|роль/i,'🛡️'],
- [/назад|вернут/i,'◀️'],
- [/обнов|повтор|перезагруз/i,'⟳'],
- [/поиск|найти|фильтр/i,'⌕']
+ [/одобр|зачесть|сохранить|принять|отправить|подтвердить|назначить|войти|открыть/i,'icons8-рыцарский-щит-64.png'],
+ [/отклон|снять|удалить|выйти|отмена|закрыть/i,'icons8-щит-64.png'],
+ [/загруз|файл|фото|скрин|аватар/i,'icons8-чип-64.png'],
+ [/экзамен|стажиров|лекци|практик|провер/i,'icons8-бронированный-нагрудник-64.png'],
+ [/состав|сотрудник|профил|личное дело|маска/i,'icons8-рыцарский-шлем-64.png'],
+ [/заявк|регистрац|вступ|анкета/i,'icons8-червы-64.png'],
+ [/структур|отдел|руковод|должност|роль/i,'icons8-король-64.png'],
+ [/назад|вернут/i,'icons8-меню-xbox-64.png'],
+ [/обнов|повтор|перезагруз/i,'icons8-магнит-64.png'],
+ [/поиск|найти|фильтр/i,'icons8-судоку-64.png']
 ];
 function decorateActionButtons(root=document){
  root.querySelectorAll('button').forEach(btn=>{
   if(btn.dataset.page||btn.dataset.go||btn.classList.contains('nav-item')||btn.classList.contains('mobile-nav')||btn.classList.contains('icon-decorated')||btn.querySelector('.button-icon')||btn.closest('.mobile-nav'))return;
-  const label=(btn.innerText||btn.getAttribute('aria-label')||'').trim();
-  if(!label)return;
+  const label=(btn.innerText||btn.getAttribute('aria-label')||'').trim();if(!label)return;
   const match=ACTION_ICON_RULES.find(([re])=>re.test(label));
-  const glyph=match?match[1]:'✦';
-  const icon=document.createElement('span');icon.className='button-icon-glyph';icon.setAttribute('aria-hidden','true');icon.textContent=glyph;
+  const icon=document.createElement('img');icon.className='button-icon';icon.alt='';icon.setAttribute('aria-hidden','true');icon.src='/assets/'+(match?match[1]:'icons8-рыцарский-щит-64.png');
   btn.prepend(icon);btn.classList.add('icon-decorated');
  });
 }
