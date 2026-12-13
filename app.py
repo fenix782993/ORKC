@@ -136,7 +136,10 @@ def internship(req:Request):
  with connect() as c:
   tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))]
   queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")]
- p=progress(u["id"]);return {"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values())}
+  trainees=[]
+  if manager(u):
+   trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
+ p=progress(u["id"]);return {"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
@@ -159,6 +162,19 @@ async def internship_submit(req:Request,category:str=Form(...),photos:list[Uploa
   c.commit()
  audit(u["nickname"],u["nickname"],"Отправлен комплект стажировки",category+" · "+str(expected)+" фото")
  vk_send("Новый комплект стажировки на проверку\\nСотрудник: "+u["nickname"]+"\\nКатегория: "+category+"\\nСкриншотов: "+str(expected))
+ return {"ok":True}
+@app.post("/api/internship/promote/{uid}")
+def internship_promote(uid:int,req:Request):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Назначать инструкторов может только руководство.")
+ with connect() as c:
+  target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+  if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден.")
+  count=c.execute("SELECT COUNT(*) FROM internship_tasks WHERE user_id=? AND status='approved'",(uid,)).fetchone()[0]
+  if count<10:raise HTTPException(400,"Сначала должны быть зачтены все 10 заданий.")
+  c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,));c.commit()
+ audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: 10 из 10 заданий зачтено")
+ vk_send("Стажировка завершена\nСотрудник: "+target["nickname"]+"\nНазначен на должность: Инструктор\nРешение: "+actor["nickname"])
  return {"ok":True}
 @app.post("/api/internship/{task_id}/{decision}")
 def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
