@@ -13,6 +13,8 @@ services:
     envVars:
       - key: DB_PATH
         value: /var/data/orls.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads
       - key: SESSION_SECRET
         generateValue: true
       - key: OWNER_PASSWORD
@@ -24,6 +26,8 @@ services:
       - key: VK_CONFIRMATION_CODE
         sync: false
       - key: VK_SECRET
+        sync: false
+      - key: VK_ADMIN_IDS
         sync: false
       - key: COOKIE_SECURE
         value: "1"
