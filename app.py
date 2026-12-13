@@ -2,14 +2,17 @@ import os,sqlite3,hashlib,secrets,hmac,json,logging
 from pathlib import Path
 from datetime import datetime,timezone
 import requests
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.errors import UniqueViolation
 from fastapi import FastAPI,Request,Form,UploadFile,File,HTTPException
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
 ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(STATIC/"uploads")))
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
-DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
+DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
 TASKS={"Экзамены":("Провести базовый экзамен",5),"Лекции":("Провести лекцию для рядового состава",3),"Практики задержания":("Провести практику задержания",2)}
 PHOTOS_PER_TASK=2
@@ -20,7 +23,22 @@ app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET") or "
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
+class PgCompat:
+ def __init__(self,conn):self.conn=conn
+ def execute(self,sql,params=()):
+  return self.conn.execute(sql.replace("?","%s"),params or ())
+ def executescript(self,script):
+  for statement in script.split(";"):
+   if statement.strip():self.conn.execute(statement)
+ def commit(self):self.conn.commit()
+ def __enter__(self):return self
+ def __exit__(self,typ,value,tb):
+  try:
+   if typ is None:self.conn.commit()
+   else:self.conn.rollback()
+  finally:self.conn.close()
 def connect():
+ if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=0))
  c=sqlite3.connect(DB,timeout=20);c.row_factory=sqlite3.Row;return c
 def password_hash(p):
  s=secrets.token_bytes(16);return s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p.encode(),s,310000).hex()
@@ -42,17 +60,34 @@ def vk_keyboard(aid):
  return {"inline":True,"buttons":[[{"action":{"type":"callback","label":"Одобрить","payload":json.dumps({"cmd":"approve","id":aid})},"color":"positive"},{"action":{"type":"callback","label":"Отклонить","payload":json.dumps({"cmd":"reject","id":aid})},"color":"negative"}]]}
 def init():
  with connect() as c:
-  c.executescript("""
-  CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
-  CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
-  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
-  CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
-  """)
-  try: c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
-  except sqlite3.OperationalError: pass
+  if DATABASE_URL:
+   c.executescript("""
+   CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,nickname TEXT UNIQUE NOT NULL,password TEXT NOT NULL,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
+   CREATE TABLE IF NOT EXISTS applications(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),status TEXT,created TEXT,decided TEXT,decided_by TEXT);
+   CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
+   CREATE TABLE IF NOT EXISTS internship_tasks(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
+   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BYTEA NOT NULL,created TEXT NOT NULL);
+   CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
+   CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
+   CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
+   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   ALTER TABLE users ADD COLUMN IF NOT EXISTS join_date TEXT;
+   """)
+  else:
+   c.executescript("""
+   CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
+   CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
+   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
+   CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
+   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL);
+   """)
+   try:c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
+   except sqlite3.OperationalError:pass
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
-   c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?)",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
+   if DATABASE_URL:c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?) ON CONFLICT(nickname) DO NOTHING",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
+   else:c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?)",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
   c.execute("UPDATE users SET role='Заместитель начальника',requested_role='Заместитель начальника',status='approved' WHERE nickname=?",(OWNER,));c.commit()
 init()
 def me(req):
@@ -86,7 +121,19 @@ def decide(aid,decision,actor):
 def index(req:Request):
  return FileResponse(STATIC/"index.html")
 @app.get("/health")
-def health():return {"ok":True,"service":"ORLS"}
+def health():
+ try:
+  with connect() as c:c.execute("SELECT 1").fetchone()
+  return {"ok":True,"service":"ORLS","database":"postgresql" if DATABASE_URL else "sqlite"}
+ except Exception:
+  log.exception("Health check database failure")
+  raise HTTPException(503,"Database unavailable")
+@app.get("/media/{media_id}")
+def media_file(media_id:str):
+ if not media_id or "/" in media_id or ".." in media_id:raise HTTPException(404,"Not found")
+ with connect() as c:row=c.execute("SELECT mime,data FROM media WHERE id=?",(media_id,)).fetchone()
+ if not row:raise HTTPException(404,"Not found")
+ return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"public, max-age=31536000, immutable"})
 @app.post("/api/register")
 def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
  nickname=nickname.strip();game_mask=game_mask.strip();join_date=join_date.strip()
@@ -99,9 +146,14 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
   except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
   try:
-   cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
-   uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid;c.commit()
-  except sqlite3.IntegrityError:raise HTTPException(409,"Такой ник уже зарегистрирован.")
+   if DATABASE_URL:
+    uid=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
+    aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
+   else:
+    cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
+    uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
+   c.commit()
+  except (sqlite3.IntegrityError,UniqueViolation):raise HTTPException(409,"Такой ник уже зарегистрирован.")
  req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
  vk_send("Новая заявка ОРЛС\nНик: "+nickname+"\nМаска: "+game_mask+"\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
 @app.post("/api/login")
@@ -123,9 +175,13 @@ def get_me(req:Request):
 async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read()
  if not ext or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
- name=secrets.token_hex(16)+ext;(UPLOADS/name).write_bytes(data)
- with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?",("/static/uploads/"+name,u["id"]));c.commit()
- audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":"/static/uploads/"+name}
+ name=secrets.token_hex(20)+ext
+ if DATABASE_URL:
+  with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
+ else:(UPLOADS/name).write_bytes(data)
+ media_url="/media/"+name if DATABASE_URL else "/static/uploads/"+name
+ with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
+ audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":media_url}
 @app.get("/api/roster")
 def roster(req:Request):
  u=require_user(req)
@@ -165,7 +221,11 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
     data=await photo.read()
     if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
-    name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
+    name=secrets.token_hex(20)+ext
+    if DATABASE_URL:
+     with connect() as mc:mc.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));mc.commit()
+    else:(UPLOADS/name).write_bytes(data)
+    paths.append("/media/"+name if DATABASE_URL else "/static/uploads/"+name)
    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
  submitted=now()
  with connect() as c:
@@ -185,7 +245,7 @@ def internship_promote(uid:int,req:Request):
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден.")
-  count=c.execute("SELECT COUNT(*) FROM internship_tasks WHERE user_id=? AND status='approved'",(uid,)).fetchone()[0]
+  count=c.execute("SELECT COUNT(*) AS total FROM internship_tasks WHERE user_id=? AND status='approved'",(uid,)).fetchone()["total"]
   if count<10:raise HTTPException(400,"Сначала должны быть зачтены все 10 заданий.")
   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,));c.commit()
  audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: 10 из 10 заданий зачтено")
