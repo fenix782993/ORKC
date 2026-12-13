@@ -57,4 +57,5 @@ const roleObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes
 document.addEventListener('DOMContentLoaded',()=>{roleObserver.observe(document.querySelector('#app'),{childList:true,subtree:true});decorateRoleColors(document);});
 
 window.reviewTask=reviewTask;window.decideApp=decideApp;window.promoteTrainee=promoteTrainee;
-document.addEventListener('click',e=>{const target=e.target.closest('[data-page],[data-go]');if(!target)return;e.preventDefault();e.stopImmediatePropagation();navPage(target.dataset.page||target.dataset.go)},true);\ndocument.addEventListener('DOMContentLoaded',()=>{modalBind();bindNav();boot()});
+document.addEventListener('click',e=>{const target=e.target.closest('[data-page],[data-go]');if(!target)return;e.preventDefault();e.stopImmediatePropagation();navPage(target.dataset.page||target.dataset.go)},true);
+document.addEventListener('DOMContentLoaded',()=>{modalBind();bindNav();boot()});
