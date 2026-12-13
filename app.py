@@ -285,7 +285,8 @@ def save_program(req:Request,criteria:str=Form(...)):
  with connect() as c:c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(criteria,now(),u["nickname"]));c.commit()
  audit(u["nickname"],"Программа стажировки","Изменены критерии","Обновлены критерии стажировки")
  return {"ok":True}
-\n@app.get("/api/handbook")
+
+@app.get("/api/handbook")
 def get_handbook(req:Request):
  u=require_user(req)
  with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
