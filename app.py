@@ -151,32 +151,33 @@ def internship(req:Request):
  p=progress(u["id"]) if required else {}
  return {"required":required,"tasks":tasks,"progress":p,"review_queue":queue,"can_review":can_review(u),"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
 @app.post("/api/internship/submit")
-async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
- u=require_user(req)
- if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
- if category not in TASKS:raise HTTPException(400,"Неизвестная категория.")
- expected=TASKS[category][1]*PHOTOS_PER_TASK
- if len(photos)!=expected:raise HTTPException(400,"Для отправки приложите по 2 скриншота к каждому заданию. Всего файлов: "+str(expected)+".")
- batch=[]
- for task_no in range(1,TASKS[category][1]+1):
-  paths=[]
-  for photo in photos[(task_no-1)*PHOTOS_PER_TASK:task_no*PHOTOS_PER_TASK]:
-   ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
-   data=await photo.read()
-   if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
-   name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
-  batch.append((task_no,json.dumps(paths,ensure_ascii=False)))
- submitted=now();title=TASKS[category][0]
- with connect() as c:
-  for number,paths_json in batch:
-   old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
-   if old and old["status"]=="approved":continue
-   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
-   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
-  c.commit()
- audit(u["nickname"],u["nickname"],"Отправлен комплект стажировки",category+" · "+str(TASKS[category][1])+" заданий · "+str(expected)+" скриншотов")
- vk_send("Новый комплект стажировки на проверку\nСотрудник: "+u["nickname"]+"\nКатегория: "+category+"\nЗаданий: "+str(TASKS[category][1])+"\nСкриншотов: "+str(expected))
- return {"ok":True}
+ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
+  u=require_user(req)
+  if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
+  expected=sum(count for _,count in TASKS.values())*PHOTOS_PER_TASK
+  if len(photos)!=expected:raise HTTPException(400,"Для отправки всей стажировки загрузите ровно 20 скриншотов: 10 экзаменов, 6 лекций и 4 практики.")
+  batch=[];index=0
+  for category,(title,count) in TASKS.items():
+   for task_no in range(1,count+1):
+    paths=[]
+    for photo in photos[index:index+PHOTOS_PER_TASK]:
+     index+=1
+     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
+     data=await photo.read()
+     if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+     name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
+    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
+  submitted=now()
+  with connect() as c:
+   for category,number,title,paths_json in batch:
+    old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
+    if old and old["status"]=="approved":continue
+    if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
+    else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
+   c.commit()
+  audit(u["nickname"],u["nickname"],"Отправлена полная стажировка","10 заданий · 20 скриншотов")
+  vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: 10\\nСкриншотов: 20")
+  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote(uid:int,req:Request):
  actor=require_user(req)
