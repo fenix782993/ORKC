@@ -52,6 +52,34 @@ async function decideApp(id,action){try{await api('/api/admin/app/'+id+'/'+actio
 function renderStructure(){const roles=[['Начальник отдела','Руководство отдела'],['Заместитель начальника','Заместитель руководителя'],['Старший инструктор','Старший инструкторский состав'],['Инструктор','Инструкторский состав'],['Стажёр','Проходит программу подготовки']];$('#app').innerHTML=shell('ПОДРАЗДЕЛЕНИЕ / СТРУКТУРА','Структура отдела','Распределение должностей и функциональных направлений.',`<div class="org-tree"><div class="org-root"><div class="org-node"><span>◈</span><b>НАЧАЛЬНИК ОТДЕЛА</b><small>Руководство AMAZING ONLINE</small></div></div><div class="org-branches">${roles.slice(1).map((r,i)=>`<div class="org-group"><div class="org-title">${r[0]}</div><p class="muted">${r[1]}</p></div>`).join('')}</div></div>`)}
 function renderProfile(){const u=user;$('#app').innerHTML=shell('ЛИЧНЫЙ КАБИНЕТ / ПРОФИЛЬ','Личное дело',esc(u.nickname),`<div class="panel pad"><div class="profile-ref-body">${avatarHtml(u,"profile-avatar")}<div><h2>${esc(u.nickname)}</h2><span class="badge ok">${esc(isOwner()?'Владелец · Заместитель начальника':u.role)}</span><p>Маска: ${esc(u.game_mask)}</p><p>Дата вступления: ${date(u.join_date)}</p><p>В системе с: ${date(u.created)}</p></div></div><div class="actions"><button class="ghost-btn" id="logout">ВЫЙТИ ИЗ АККАУНТА</button></div></div>`);$('#logout').onclick=async()=>{await api('/api/logout',{method:'POST'});user=null;owner=false;boot()}}
 
+
+/* Apply a clear, consistent icon to every dynamically rendered action. */
+const ACTION_ICON_RULES=[
+ [/одобр|зачесть|сохранить|принять|отправить|подтвердить|назначить|войти|открыть|сохранить/i,'🛡️'],
+ [/отклон|снять|удалить|выйти|отмена|закрыть/i,'⚔️'],
+ [/загруз|файл|фото|скрин|аватар/i,'🧩'],
+ [/экзамен|стажиров|лекци|практик|провер/i,'♜'],
+ [/состав|сотрудник|профил|личное дело|маска/i,'♟'],
+ [/заявк|регистрац|вступ|анкета/i,'✉️'],
+ [/структур|отдел|руковод|должност|роль/i,'🛡️'],
+ [/назад|вернут/i,'◀️'],
+ [/обнов|повтор|перезагруз/i,'⟳'],
+ [/поиск|найти|фильтр/i,'⌕']
+];
+function decorateActionButtons(root=document){
+ root.querySelectorAll('button').forEach(btn=>{
+  if(btn.dataset.page||btn.dataset.go||btn.classList.contains('nav-item')||btn.classList.contains('mobile-nav')||btn.classList.contains('icon-decorated')||btn.querySelector('.button-icon')||btn.closest('.mobile-nav'))return;
+  const label=(btn.innerText||btn.getAttribute('aria-label')||'').trim();
+  if(!label)return;
+  const match=ACTION_ICON_RULES.find(([re])=>re.test(label));
+  const glyph=match?match[1]:'✦';
+  const icon=document.createElement('span');icon.className='button-icon-glyph';icon.setAttribute('aria-hidden','true');icon.textContent=glyph;
+  btn.prepend(icon);btn.classList.add('icon-decorated');
+ });
+}
+const actionIconObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)decorateActionButtons(n)})));
+document.addEventListener('DOMContentLoaded',()=>{decorateActionButtons(document);actionIconObserver.observe(document.querySelector('#app'),{childList:true,subtree:true});});
+
 function decorateRoleColors(root=document){const map={'Начальник отдела':'role-head','Заместитель начальника':'role-deputy','Старший инструктор':'role-senior','Инструктор':'role-instructor','Стажёр':'role-trainee'};root.querySelectorAll('.badge,.profile-chips span,.org-title,.person-main small').forEach(el=>{const value=el.textContent.trim();const role=Object.keys(map).find(r=>value===r||value.startsWith(r+' ·'));if(role){el.classList.add('role-badge',map[role]);}})}
 const roleObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)decorateRoleColors(n)})));
 document.addEventListener('DOMContentLoaded',()=>{roleObserver.observe(document.querySelector('#app'),{childList:true,subtree:true});decorateRoleColors(document);});
