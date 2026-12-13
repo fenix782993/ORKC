@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07111f"><title>AMAZING ONLINE — ОРЛС</title>
+<link rel="stylesheet" href="/static/style.css?v=20261012-v19-fast-premium">
+<link rel="stylesheet" href="/static/premium.css?v=20261012-v19-fast-premium">
+</head>
+<body>
+<div class="ambient a1"></div><div class="ambient a2"></div><div class="grain"></div>
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="brand-mark">◈<span></span></div><div><b>AMAZING</b><small>ОТДЕЛ ПО РАБОТЕ С ЛИЧНЫМ СОСТАВОМ</small></div></div>
+  <div class="nav-title">МЕНЮ</div>
+  <nav id="nav"><button class="nav-item active " data-page="home"><i>⌂</i><span>Главная</span><em>01</em></button>
+    <button class="nav-item  staff-only" data-page="structure"><i>⌘</i><span>Структура отдела</span><em>02</em></button>
+    <button class="nav-item  staff-only" data-page="internship"><i>▤</i><span>Стажировка</span><em>03</em></button>
+    <button class="nav-item  staff-only" data-page="roster"><i>♙</i><span>Состав</span><em>04</em></button>
+    <button class="nav-item  staff-only" data-page="requests"><i>⌁</i><span>Заявки</span><em>05</em></button>
+    <button class="nav-item  staff-only" data-page="reviews"><i>✓</i><span>Проверка стажировки</span><em>06</em></button>
+    <button class="nav-item  staff-only" data-page="profile"><i>●</i><span>Личное дело</span><em>07</em></button>
+  <div class="sidebar-bottom">
+    <div class="online"><i></i><div><b>СЕРВЕР ОНЛАЙН</b><small>Система работает стабильно</small></div></div>
+    <button class="account-btn" id="authOpen">◉ <span>Войти</span></button>
+  </div>
+</aside>
+<header class="mobile-head"><button id="mobileMenu">☰</button><b>AMAZING <small>ONLINE</small></b><button id="mobileAuth">◉</button></header>
+<main class="content">
+  <div class="topbar"><span>AMAZING ONLINE / ОРЛС</span><div class="top-actions"><button class="notify-btn" id="notifyBtn" aria-label="Уведомления">🔔<span id="notifyCount">0</span></button><button class="top-user" id="topUser"><span class="avatar">О</span><span><b id="topUserName">Гость</b><small id="topUserRole">Вход не выполнен</small></span></button><span class="online-text"><i></i> СЕРВЕР ОНЛАЙН</span></div></div>
+  <div id="app"></div>
+</main>
+<div class="mobile-nav" id="mobileNav">
+ <button data-page="home">⌂<small>Главная</small></button><button data-page="internship">▤<small>Стажир.</small></button><button data-page="requests">✓<small>Заявки</small></button><button data-page="roster">♙<small>Состав</small></button><button data-page="profile">●<small>Личное дело</small></button>
+</div>
+<div class="modal" id="authModal"><div class="modal-card"><button class="close" id="authClose" aria-label="Закрыть">×</button><div class="auth-brand"><div class="auth-mark">AO</div><div><b>AMAZING ONLINE</b><small>Отдел по работе с личным составом</small></div></div><h2 id="authTitle">ВХОД В СИСТЕМУ</h2><p class="muted" id="authHint">Введите данные для входа в личный кабинет.</p><div class="tabs"><button class="tab active" data-tab="login">Войти</button><button class="tab" data-tab="register">Регистрация</button></div><form id="authForm"><label>Игровой ник<input id="nickname" required minlength="3" maxlength="32" placeholder="Fenix_Dinero"></label><label id="maskLabel" class="hidden">Маска / игровой ID<input id="mask" maxlength="32" placeholder="Игровая маска" required></label><label id="positionLabel" class="hidden">Желаемая должность<select id="position"><option>Стажёр</option><option>Инструктор</option><option>Старший инструктор</option></select></label><label id="joinDateLabel" class="hidden">Дата вступления в организацию<input id="joinDate" type="date"></label><label>Пароль<input id="password" type="password" required minlength="6" placeholder="Минимум 6 символов"></label><button class="red-btn full auth-submit" type="submit" id="authSubmit">ВОЙТИ</button><p id="authMsg" class="form-msg"></p></form></div></div>
+<script src="/static/app.js?v=20261012-v19-fast-premium"></script>
+</body></html>
