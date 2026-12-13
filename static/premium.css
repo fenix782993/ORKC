@@ -322,3 +322,20 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
  .brand-mark{width:48px!important;height:48px!important;flex-basis:48px!important}
  #nav .nav-item{min-height:52px!important}
 }
+
+/* Compact sidebar sizing */
+.sidebar{width:236px!important;min-width:236px!important;padding:14px 12px!important}
+.app-shell{grid-template-columns:236px minmax(0,1fr)!important}
+.brand{gap:10px!important;padding:8px 10px 12px!important}
+.brand-mark{width:43px!important;height:43px!important;min-width:43px!important;flex-basis:43px!important;border-radius:14px!important}
+#nav{gap:5px!important}
+#nav .nav-item{min-height:46px!important;padding:5px 9px!important;grid-template-columns:34px minmax(0,1fr) 18px!important;column-gap:9px!important;border-radius:13px!important}
+#nav .nav-item i{width:34px!important;height:34px!important;min-width:34px!important;background-size:23px 23px!important;border-radius:11px!important}
+#nav .nav-item span{font-size:12px!important;line-height:1.18!important}
+#nav .nav-item em{font-size:8px!important}
+.nav-title{margin:13px 9px 7px!important;font-size:9px!important}
+@media(max-width:760px){
+ .sidebar{width:min(82vw,260px)!important;min-width:0!important;padding:12px!important}
+ .app-shell{grid-template-columns:minmax(0,1fr)!important}
+ #nav .nav-item{min-height:46px!important}
+}
