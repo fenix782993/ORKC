@@ -59,7 +59,7 @@ function pendingPage(){$('#app').innerHTML=shell('ЗАЯВКА / ОРЛС','За
 function handbookHtml(raw){
  const lines=String(raw||'').split(/\r?\n/);let html='',list='';
  const close=()=>{if(list){html+='</'+list+'>';list=''}};
- const inline=s=>s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>');
+ const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>');
  for(const line of lines){
   const t=line.trim();
   if(!t){close();continue}
