@@ -77,3 +77,8 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 .role-instructor{color:#65c9ff!important;background:#289dff18!important}
 .role-trainee{color:#8ee6b4!important;background:#35d58a18!important}
 @media(max-width:600px){.upload-pair{grid-template-columns:1fr}.upload-pair .upload-tile{min-height:120px}.review-pair img{height:115px}}
+
+/* Amazing Online supplied artwork */
+body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(90deg,rgba(3,10,20,.88),rgba(3,10,20,.62)),url("/assets/police-background.jpg") center 38%/cover no-repeat!important;animation:none!important;filter:none!important}
+.avatar{background-image:url("/assets/default-avatar.jpg")!important;background-size:cover!important;background-position:center!important;color:transparent!important;overflow:hidden}
+.brand-mark,.auth-mark{background-image:url("/assets/default-avatar.jpg")!important;background-size:cover!important;background-position:center!important;font-size:0!important}
