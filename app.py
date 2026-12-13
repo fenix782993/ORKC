@@ -41,11 +41,13 @@ def vk_keyboard(aid):
 def init():
  with connect() as c:
   c.executescript("""
-  CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT);
+  CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
   CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
   CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
   """)
+  try: c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
+  except sqlite3.OperationalError: pass
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
    c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?)",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
@@ -85,14 +87,18 @@ def index(req:Request):
 @app.get("/health")
 def health():return {"ok":True,"service":"ORLS"}
 @app.post("/api/register")
-def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),requested_role:str=Form("Стажёр")):
- nickname=nickname.strip();game_mask=game_mask.strip()
+def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
+ nickname=nickname.strip();game_mask=game_mask.strip();join_date=join_date.strip()
  if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2:raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
  if nickname.casefold()==OWNER.casefold():raise HTTPException(400,"Этот ник зарезервирован.")
  if requested_role not in ("Стажёр","Инструктор","Старший инструктор"):raise HTTPException(400,"Эту должность назначает руководство.")
+ if requested_role=="Стажёр" and not join_date:raise HTTPException(400,"Укажите дату вступления в организацию.")
+ if join_date:
+  try:datetime.strptime(join_date,"%Y-%m-%d")
+  except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
   try:
-   cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'pending',?)",(nickname,password_hash(password),game_mask,"Стажёр","Стажёр",now()))
+   cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр","Стажёр",now(),join_date or None))
    uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid;c.commit()
   except sqlite3.IntegrityError:raise HTTPException(409,"Такой ник уже зарегистрирован.")
  req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
@@ -122,21 +128,28 @@ def internship(req:Request):
   queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")]
  p=progress(u["id"]);return {"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values())}
 @app.post("/api/internship/submit")
-async def internship_submit(req:Request,category:str=Form(...),task_no:int=Form(...),photo:UploadFile=File(...)):
+async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
  if u["role"]!="Стажёр" and not is_owner(u):raise HTTPException(403,"Стажировка доступна только стажёрам.")
- if category not in TASKS or task_no<1 or task_no>TASKS[category][1]:raise HTTPException(400,"Неизвестное задание.")
- ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read()
- if not ext or len(data)>8*1024*1024:raise HTTPException(400,"Загрузите JPG, PNG или WEBP до 8 МБ.")
- name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);title=TASKS[category][0]
+ if category not in TASKS:raise HTTPException(400,"Неизвестная категория.")
+ expected=TASKS[category][1]
+ if len(photos)!=expected:raise HTTPException(400,"Для отправки приложите все "+str(expected)+" скриншотов этой вкладки.")
+ batch=[]
+ for number,photo in enumerate(photos,1):
+  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read()
+  if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+  name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);batch.append((number,"/static/uploads/"+name))
+ submitted=now();title=TASKS[category][0]
  with connect() as c:
-  old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,task_no)).fetchone()
-  if old and old["status"]=="approved":raise HTTPException(409,"Это задание уже зачтено.")
-  if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",("/static/uploads/"+name,now(),old["id"]))
-  else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,task_no,title,"/static/uploads/"+name,now()))
+  for number,path in batch:
+   old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
+   if old and old["status"]=="approved":continue
+   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(path,submitted,old["id"]))
+   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,path,submitted))
   c.commit()
- audit(u["nickname"],u["nickname"],"Отправлено задание стажировки",category+" №"+str(task_no))
- vk_send("Новая работа на проверку: "+u["nickname"]+" · "+category+" №"+str(task_no));return {"ok":True}
+ audit(u["nickname"],u["nickname"],"Отправлен комплект стажировки",category+" · "+str(expected)+" фото")
+ vk_send("Новый комплект стажировки на проверку\\nСотрудник: "+u["nickname"]+"\\nКатегория: "+category+"\\nСкриншотов: "+str(expected))
+ return {"ok":True}
 @app.post("/api/internship/{task_id}/{decision}")
 def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
  actor=require_user(req)
@@ -154,8 +167,8 @@ def admin(req:Request):
  u=require_user(req)
  if not manager(u):raise HTTPException(403,"Недостаточно прав.")
  with connect() as c:
-  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar FROM users ORDER BY id DESC")]
-  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC")]
+  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date FROM users ORDER BY id DESC")]
+  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC")]
   logs=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")]
  return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u)}
 @app.post("/api/admin/app/{aid}/{action}")
