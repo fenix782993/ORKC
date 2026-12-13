@@ -339,3 +339,5 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
  .app-shell{grid-template-columns:minmax(0,1fr)!important}
  #nav .nav-item{min-height:46px!important}
 }
+
+.handbook-editor{width:100%;min-height:560px;resize:vertical;line-height:1.6;font:13px/1.6 ui-monospace,monospace}.handbook-content{white-space:normal;line-height:1.8;color:#dce8fa;font-size:13px}.handbook-content br{display:block;content:"";margin:4px 0}
