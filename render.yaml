@@ -2,19 +2,11 @@ services:
   - type: web
     name: orls-fenix
     runtime: python
-    plan: starter
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    disk:
-      name: orls-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: DB_PATH
-        value: /var/data/orls.db
-      - key: UPLOAD_DIR
-        value: /var/data/uploads
       - key: SESSION_SECRET
         generateValue: true
       - key: OWNER_PASSWORD
