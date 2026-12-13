@@ -79,6 +79,11 @@ body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;bac
 @media(max-width:600px){.upload-pair{grid-template-columns:1fr}.upload-pair .upload-tile{min-height:120px}.review-pair img{height:115px}}
 
 /* Amazing Online supplied artwork */
-body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(90deg,rgba(3,10,20,.88),rgba(3,10,20,.62)),url("/assets/police-background.jpg") center 38%/cover no-repeat!important;animation:none!important;filter:none!important}
+html{background:#050d19!important}body{background:transparent!important;position:relative;isolation:isolate}body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(3,10,20,.78),rgba(3,10,20,.48)),url("/assets/police-background.jpg") center 38%/cover no-repeat!important;animation:none!important;filter:none!important}
 .avatar{background-image:url("/assets/default-avatar.jpg")!important;background-size:cover!important;background-position:center!important;color:transparent!important;overflow:hidden}
 .brand-mark,.auth-mark{background-image:url("/assets/default-avatar.jpg")!important;background-size:cover!important;background-position:center!important;font-size:0!important}
+
+/* Role artwork: visible title panels for leadership */
+.role-deputy{background-image:linear-gradient(90deg,rgba(42,0,52,.38),rgba(42,0,52,.18)),url("/assets/role-deputy.png")!important;background-size:cover!important;background-position:center!important;color:#fff!important;text-shadow:0 1px 4px #28002f!important;border-color:#e45bff66!important;min-height:42px}
+.role-head{background-image:linear-gradient(90deg,rgba(0,45,0,.22),rgba(0,45,0,.08)),url("/assets/role-chief.png")!important;background-size:cover!important;background-position:center!important;color:#fff!important;text-shadow:0 1px 4px #001d00!important;border-color:#48e54877!important;min-height:42px}
+.role-deputy,.role-head{background-repeat:no-repeat!important}
