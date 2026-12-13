@@ -168,6 +168,176 @@ async def vk_callback(req:Request):
         except Exception:log.exception("VK callback error")
     return "ok"
 
+ort os, sqlite3, hashlib, secrets, hmac, json, logging
+from pathlib import Path
+from datetime import datetime, timezone
+import requests
+from fastapi import FastAPI, Request, Form, UploadFile, File, HTTPException
+from fastapi.responses import HTMLResponse
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.staticfiles import StaticFiles
+
+logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("orls")
+ROOT=Path(__file__).parent
+STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(STATIC/"uploads")))
+STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(exist_ok=True)
+DB=os.getenv("DB_PATH",str(ROOT/"orls.db"))
+OWNER="Fenix_Rudcov"
+ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Владелец"]
+TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID","")
+VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET",""); VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
+app=FastAPI(title="ОРЛС FENIX ONLINE")
+app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET",secrets.token_urlsafe(48)),https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
+
+def now(): return datetime.now(timezone.utc).isoformat()
+def connect():
+    c=sqlite3.connect(DB,timeout=20); c.row_factory=sqlite3.Row; return c
+def password_hash(p):
+    salt=secrets.token_bytes(16); h=hashlib.pbkdf2_hmac("sha256",p.encode(),salt,310000)
+    return salt.hex()+"$"+h.hex()
+def password_ok(p,s):
+    try:
+        a,b=s.split("$"); return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256",p.encode(),bytes.fromhex(a),310000).hex(),b)
+    except Exception: return False
+def audit(actor,target,action,details=""):
+    with connect() as c:
+        c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",(actor,target,action,details,now())); c.commit()
+def init():
+    with connect() as c:
+        c.executescript("""
+        CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT);
+        CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
+        CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
+        """)
+        pw=os.getenv("OWNER_PASSWORD","")
+        if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
+            c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?)",(OWNER,password_hash(pw),OWNER,"Владелец","Владелец",now()))
+            c.commit()
+init()
+
+def me(req):
+    uid=req.session.get("uid")
+    if not uid:return None
+    with connect() as c:
+        x=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+        return dict(x) if x else None
+def manager(u): return bool(u and u["status"]=="approved" and u["role"] in ("Владелец","Начальник отдела","Заместитель начальника"))
+def vk_send(message,keyboard=None):
+    if not TOKEN or not PEER:return
+    try:
+        d={"peer_id":int(PEER),"message":message,"random_id":secrets.randbelow(2147483647),"access_token":TOKEN,"v":"5.199"}
+        if keyboard:d["keyboard"]=json.dumps(keyboard,ensure_ascii=False)
+        requests.post("https://api.vk.com/method/messages.send",data=d,timeout=12)
+    except Exception: log.exception("VK send failed")
+def vk_keyboard(aid):
+    return {"inline":True,"buttons":[[
+      {"action":{"type":"callback","label":"Одобрить","payload":json.dumps({"cmd":"approve","id":aid})},"color":"positive"},
+      {"action":{"type":"callback","label":"Отклонить","payload":json.dumps({"cmd":"reject","id":aid})},"color":"negative"}]]}
+def decide(aid,decision,actor):
+    with connect() as c:
+        a=c.execute("SELECT a.*,u.id uid,u.nickname,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?",(aid,)).fetchone()
+        if not a or a["status"]!="pending": raise HTTPException(404,"Заявка уже обработана.")
+        status="approved" if decision=="approve" else "rejected"
+        c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=?",(status,now(),actor,aid))
+        c.execute("UPDATE users SET status=?,role=? WHERE id=?",("approved" if decision=="approve" else "rejected",a["requested_role"] if decision=="approve" else "Стажёр",a["uid"]))
+        c.commit()
+    audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
+    vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка: "+a["nickname"]+" · "+actor)
+
+@app.get("/",response_class=HTMLResponse)
+def index(req:Request):
+    u=me(req); page="dashboard" if u and u["status"]=="approved" else "pending" if u and u["status"]=="pending" else "auth"
+    return HTMLResponse(PAGE.replace("%%PAGE%%",page).replace("%%USER%%",json.dumps(u,ensure_ascii=False) if u else "null"))
+
+@app.get("/health")
+def health(): return {"ok":True,"service":"ORLS"}
+@app.post("/api/register")
+def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),requested_role:str=Form("Стажёр")):
+    nickname=nickname.strip(); game_mask=game_mask.strip()
+    if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2: raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
+    if nickname.casefold()==OWNER.casefold(): raise HTTPException(400,"Этот ник зарезервирован.")
+    if requested_role not in ROLES[:3]: raise HTTPException(400,"Эту должность назначает руководство.")
+    with connect() as c:
+        try:
+            cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'pending',?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now()))
+            uid=cur.lastrowid; aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid; c.commit()
+        except sqlite3.IntegrityError: raise HTTPException(409,"Такой ник уже зарегистрирован.")
+    req.session["uid"]=uid
+    audit(nickname,nickname,"Подана заявка","Запрошена должность: "+requested_role)
+    vk_send("Новая заявка ОРЛС\nНик: "+nickname+"\nМаска: "+game_mask+"\nДолжность: "+requested_role+"\nЗаявка №"+str(aid),vk_keyboard(aid))
+    return {"ok":True}
+@app.post("/api/login")
+def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
+    with connect() as c:u=c.execute("SELECT * FROM users WHERE nickname=?",(nickname.strip(),)).fetchone()
+    if not u or not password_ok(password,u["password"]):raise HTTPException(401,"Неверный ник или пароль.")
+    req.session["uid"]=u["id"];return {"ok":True}
+@app.post("/api/logout")
+def logout(req:Request):req.session.clear();return {"ok":True}
+@app.post("/api/avatar")
+async def avatar(req:Request,image:UploadFile=File(...)):
+    u=me(req)
+    if not u or u["status"]!="approved":raise HTTPException(403,"Нет доступа.")
+    ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type)
+    data=await image.read()
+    if not ext or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
+    name=secrets.token_hex(16)+ext;(UPLOADS/name).write_bytes(data)
+    with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?",("/static/uploads/"+name,u["id"]));c.commit()
+    audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":"/static/uploads/"+name}
+@app.get("/api/admin")
+def admin(req:Request):
+    u=me(req)
+    if not manager(u):raise HTTPException(403,"Недостаточно прав.")
+    with connect() as c:
+        users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar FROM users ORDER BY id DESC")]
+        apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC")]
+        logs=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")]
+    return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":u["role"]=="Владелец"}
+@app.post("/api/admin/app/{aid}/{action}")
+def app_action(aid:int,action:str,req:Request):
+    u=me(req)
+    if not manager(u):raise HTTPException(403,"Нет прав.")
+    if action not in ("approve","reject"):raise HTTPException(400,"Неизвестное действие.")
+    decide(aid,action,u["nickname"]);return {"ok":True}
+@app.post("/api/admin/user/{uid}/role")
+def role_action(uid:int,req:Request,role:str=Form(...)):
+    actor=me(req)
+    if not manager(actor):raise HTTPException(403,"Нет прав.")
+    if role not in ROLES:raise HTTPException(400,"Неизвестная должность.")
+    if role=="Владелец":raise HTTPException(403,"Владелец сайта только один.")
+    with connect() as c:
+        target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+        if not target:raise HTTPException(404,"Сотрудник не найден.")
+        if target["nickname"]==OWNER or target["role"]=="Владелец":raise HTTPException(403,"Владельца изменить нельзя.")
+        if actor["role"]=="Заместитель начальника" and role in ("Начальник отдела","Заместитель начальника","Владелец"):raise HTTPException(403,"Недостаточно прав.")
+        old=target["role"];c.execute("UPDATE users SET role=? WHERE id=?",(role,uid));c.commit()
+    audit(actor["nickname"],target["nickname"],"Изменена должность",old+" → "+role)
+    vk_send("Изменение должности\n"+target["nickname"]+": "+old+" → "+role+"\nИзменил: "+actor["nickname"]);return {"ok":True}
+@app.post("/api/admin/user/{uid}/remove")
+def remove(uid:int,req:Request):
+    actor=me(req)
+    if not manager(actor):raise HTTPException(403,"Нет прав.")
+    with connect() as c:
+        t=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+        if not t:raise HTTPException(404,"Не найден.")
+        if t["nickname"]==OWNER or t["role"]=="Владелец":raise HTTPException(403,"Владельца снять нельзя.")
+        if actor["role"]=="Заместитель начальника" and t["role"] in ("Начальник отдела","Заместитель начальника"):raise HTTPException(403,"Недостаточно прав.")
+        c.execute("UPDATE users SET status='removed' WHERE id=?",(uid,));c.commit()
+    audit(actor["nickname"],t["nickname"],"Сотрудник снят с отдела");vk_send("Снят с отдела: "+t["nickname"]+" · "+actor["nickname"]);return {"ok":True}
+@app.post("/vk/callback")
+async def vk_callback(req:Request):
+    b=await req.json()
+    if VK_SECRET and b.get("secret")!=VK_SECRET:raise HTTPException(403,"Bad secret")
+    if b.get("type")=="confirmation":return VK_CONFIRM
+    if b.get("type")=="message_event":
+        o=b.get("object",{});p=o.get("payload",{})
+        try:
+            p=json.loads(p) if isinstance(p,str) else p
+            if p.get("cmd") in ("approve","reject"):decide(int(p["id"]),p["cmd"],"VK:"+str(o.get("user_id","manager")))
+        except Exception:log.exception("VK callback error")
+    return "ok"
+
 PAGE=r"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОРЛС — FENIX ONLINE</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;color:#f3f5ff;font:15px Segoe UI,Arial;background:#100d35 url('/static/background.svg') center/cover fixed no-repeat}body:before{content:'';position:fixed;inset:0;background:rgba(10,7,38,.43);backdrop-filter:blur(1px);z-index:-1}
