@@ -79,7 +79,7 @@ def init():
  with connect() as c:
   if DATABASE_URL:
    c.executescript("""
-   CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,nickname TEXT UNIQUE NOT NULL,password TEXT NOT NULL,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
+   CREATE TABLE IF NOT EXISTS users(id BIGSERIAL PRIMARY KEY,nickname TEXT UNIQUE NOT NULL,password TEXT NOT NULL,game_mask TEXT,rank TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
    CREATE TABLE IF NOT EXISTS applications(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),status TEXT,created TEXT,decided TEXT,decided_by TEXT);
    CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
@@ -90,16 +90,19 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
    ALTER TABLE users ADD COLUMN IF NOT EXISTS join_date TEXT;
+   ALTER TABLE users ADD COLUMN IF NOT EXISTS rank TEXT;
    """)
   else:
    c.executescript("""
-   CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
+   CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,nickname TEXT UNIQUE,password TEXT,game_mask TEXT,rank TEXT,role TEXT,requested_role TEXT,status TEXT,avatar TEXT,created TEXT,join_date TEXT);
    CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
    CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
    """)
    try:c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
+   except sqlite3.OperationalError:pass
+   try:c.execute("ALTER TABLE users ADD COLUMN rank TEXT")
    except sqlite3.OperationalError:pass
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
@@ -159,9 +162,9 @@ def media_file(media_id:str):
  if not row:raise HTTPException(404,"Not found")
  return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"public, max-age=31536000, immutable"})
 @app.post("/api/register")
-def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
- nickname=nickname.strip();game_mask=game_mask.strip();join_date=join_date.strip()
- if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2:raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
+def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),rank:str=Form("Не указано"),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
+ nickname=nickname.strip();game_mask=game_mask.strip();rank=rank.strip();join_date=join_date.strip()
+ if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2 or len(rank)>60:raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
  if nickname.casefold()==OWNER.casefold():raise HTTPException(400,"Этот ник зарезервирован.")
  if requested_role not in ("Стажёр","Инструктор","Старший инструктор"):raise HTTPException(400,"Эту должность назначает руководство.")
  if requested_role=="Стажёр" and not join_date:raise HTTPException(400,"Укажите дату вступления в организацию.")
@@ -171,7 +174,7 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
  with connect() as c:
   try:
    if DATABASE_URL:
-    uid=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
+    uid=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
     aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
    else:
     cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
@@ -210,7 +213,7 @@ async def avatar(req:Request,image:UploadFile=File(...)):
 def roster(req:Request):
  u=require_user(req)
  with connect() as c:
-  rows=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date,created FROM users WHERE status IN ('approved','removed') ORDER BY CASE role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,nickname")]
+  rows=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,rank,role,status,avatar,join_date,created FROM users WHERE status IN ('approved','removed') ORDER BY CASE role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,nickname")]
  return {"people":rows,"owner":is_owner(u)}
 def task_photos(value):
  try:
@@ -223,7 +226,7 @@ def internship(req:Request):
  required=u["role"]=="Стажёр"
  with connect() as c:
   tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))] if required else []
-  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no")] if can_review(u) else []
+  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.rank,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no")] if can_review(u) else []
   trainees=[]
   if manager(u):
    trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
