@@ -10,13 +10,13 @@ from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("orls")
 ROOT=Path(__file__).parent
-STATIC=ROOT/"static"; UPLOADS=STATIC/"uploads"
+STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(STATIC/"uploads")))
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(exist_ok=True)
 DB=os.getenv("DB_PATH",str(ROOT/"orls.db"))
 OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Владелец"]
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID","")
-VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET","")
+VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET",""); VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 app=FastAPI(title="ОРЛС FENIX ONLINE")
 app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET",secrets.token_urlsafe(48)),https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
