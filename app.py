@@ -14,8 +14,23 @@ ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
-TASKS={"Экзамены":("Провести базовый экзамен",5),"Лекции":("Провести лекцию для рядового состава",3),"Практики задержания":("Провести практику задержания",2)}
-PHOTOS_PER_TASK=2
+DEFAULT_TASK_SECTIONS=[{"name":"Экзамены","title":"Провести базовый экзамен","count":5,"screenshots":2},{"name":"Лекции","title":"Провести лекцию для рядового состава","count":3,"screenshots":2},{"name":"Практики задержания","title":"Провести практику задержания","count":2,"screenshots":2}]
+def program_config():
+ with connect() as c:r=c.execute("SELECT criteria FROM program_config WHERE id=1").fetchone()
+ try:
+  raw=json.loads(r["criteria"]) if r and r["criteria"] else {}
+  sections=raw.get("sections") if isinstance(raw,dict) else None
+  if isinstance(sections,list) and sections:
+   valid=[]
+   for item in sections:
+    if not isinstance(item,dict):continue
+    name=str(item.get("name","")).strip()[:60];title=str(item.get("title","")).strip()[:180]
+    try:count=max(1,min(30,int(item.get("count",1))));shots=max(1,min(10,int(item.get("screenshots",2))))
+    except (TypeError,ValueError):continue
+    if name and title:valid.append({"name":name,"title":title,"count":count,"screenshots":shots})
+   if valid:return {"sections":valid}
+ except Exception:pass
+ return {"sections":DEFAULT_TASK_SECTIONS.copy()}
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET","")
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 
@@ -110,9 +125,10 @@ def require_user(req):
  u=me(req)
  if not approved(u):raise HTTPException(403,"Нет доступа.")
  return u
-def progress(uid):
+def progress(uid,config=None):
+ sections=(config or program_config())["sections"]
  with connect() as c:rows=c.execute("SELECT category,status FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
- out={k:{"approved":0,"total":v[1]} for k,v in TASKS.items()}
+ out={x["name"]:{"approved":0,"total":x["count"]} for x in sections}
  for r in rows:
   if r["category"] in out and r["status"]=="approved":out[r["category"]]["approved"]+=1
  return out
@@ -211,19 +227,20 @@ def internship(req:Request):
   if manager(u):
    trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
  for row in tasks+queue:row["photos"]=task_photos(row.get("photo"))
- p=progress(u["id"]) if required else {}
- return {"required":required,"tasks":tasks,"progress":p,"review_queue":queue,"can_review":can_review(u),"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
+ cfg=program_config();p=progress(u["id"],cfg) if required else {}
+ return {"required":required,"tasks":tasks,"progress":p,"config":cfg,"review_queue":queue,"can_review":can_review(u),"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  u=require_user(req)
  if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
- expected=sum(count for _,count in TASKS.values())*PHOTOS_PER_TASK
- if len(photos)!=expected:raise HTTPException(400,"Для отправки всей стажировки загрузите ровно 20 скриншотов: 10 экзаменов, 6 лекций и 4 практики.")
+ sections=program_config()["sections"];expected=sum(x["count"]*x["screenshots"] for x in sections)
+ if len(photos)!=expected:raise HTTPException(400,f"Для отправки полного комплекта загрузите ровно {expected} скриншотов согласно актуальным критериям.")
  batch=[];index=0
- for category,(title,count) in TASKS.items():
+ for section in sections:
+  category,title,count,shots=section["name"],section["title"],section["count"],section["screenshots"]
   for task_no in range(1,count+1):
    paths=[]
-   for photo in photos[index:index+PHOTOS_PER_TASK]:
+   for photo in photos[index:index+shots]:
     index+=1
     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
     data=await photo.read()
@@ -253,7 +270,8 @@ def internship_promote(uid:int,req:Request):
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден.")
   count=c.execute("SELECT COUNT(*) AS total FROM internship_tasks WHERE user_id=? AND status='approved'",(uid,)).fetchone()["total"]
-  if count<10:raise HTTPException(400,"Сначала должны быть зачтены все 10 заданий.")
+  required=sum(x["count"] for x in program_config()["sections"])
+  if count<required:raise HTTPException(400,f"Сначала должны быть зачтены все {required} заданий.")
   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,));c.commit()
  audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: 10 из 10 заданий зачтено")
  vk_send("Стажировка завершена\nСотрудник: "+target["nickname"]+"\nНазначен на должность: Инструктор\nРешение: "+actor["nickname"])
@@ -276,13 +294,22 @@ def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
 def get_program(req:Request):
  u=require_user(req)
  with connect() as c:r=c.execute("SELECT criteria,updated,updated_by FROM program_config WHERE id=1").fetchone()
- return {"criteria":r["criteria"] if r else "","updated":r["updated"] if r else None,"updated_by":r["updated_by"] if r else None,"can_edit":manager(u)}
+ return {"criteria":r["criteria"] if r else "","config":program_config(),"updated":r["updated"] if r else None,"updated_by":r["updated_by"] if r else None,"can_edit":manager(u)}
 @app.post("/api/program")
 def save_program(req:Request,criteria:str=Form(...)):
  u=require_user(req)
  if not manager(u):raise HTTPException(403,"Изменять программу может только начальник или заместитель.")
- if len(criteria)>30000:raise HTTPException(413,"Текст критериев слишком большой.")
- with connect() as c:c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(criteria,now(),u["nickname"]));c.commit()
+ if len(criteria)>30000:raise HTTPException(413,"Критерии слишком большие.")
+ try:
+  data=json.loads(criteria);sections=data.get("sections") if isinstance(data,dict) else None
+  if not isinstance(sections,list) or not sections or len(sections)>12:raise ValueError()
+  seen=set()
+  for item in sections:
+   name=str(item.get("name","")).strip();title=str(item.get("title","")).strip();count=int(item.get("count",0));shots=int(item.get("screenshots",0))
+   if not name or not title or name in seen or not 1<=count<=30 or not 1<=shots<=10:raise ValueError()
+   seen.add(name)
+ except Exception:raise HTTPException(400,"Проверьте разделы, количество заданий и скриншотов.")
+ with connect() as c:c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(json.dumps(data,ensure_ascii=False),now(),u["nickname"]));c.commit()
  audit(u["nickname"],"Программа стажировки","Изменены критерии","Обновлены критерии стажировки")
  return {"ok":True}
 
