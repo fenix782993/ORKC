@@ -3,9 +3,39 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07111f"><title>AMAZING ONLINE — ОРЛС</title>
-<link rel="stylesheet" href="/static/style.css?v=20261012-v19-fast-premium">
+<link rel="stylesheet" href="/static/style.css?v=20261213-orls-v1">
 <link rel="stylesheet" href="/static/premium.css?v=20261012-v19-fast-premium">
-</head>
+<style>
+:root{--orls-a:#68baff;--orls-b:#8b7cff}
+.brand b{font-size:13px;letter-spacing:.11em}.brand small{max-width:190px;line-height:1.45;font-size:7px;letter-spacing:.1em}
+.auth-brand small{font-size:9px;letter-spacing:.08em}
+.internship-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.internship-tabs .tab{flex:1;min-width:160px;padding:14px 12px;text-align:center}
+.internship-tabs .tab span{display:block;color:#73c1ff;font-size:9px;margin-top:5px}
+.internship-pane{display:none}.internship-pane.active{display:block}
+.batch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.upload-tile{display:flex;position:relative;min-height:176px;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:18px;border:1px dashed rgba(105,182,255,.32);border-radius:15px;background:linear-gradient(145deg,rgba(14,42,71,.48),rgba(7,18,33,.62));cursor:pointer;text-align:center;transition:.16s}
+.upload-tile:hover,.upload-tile.selected{border-color:#65baff;background:rgba(29,94,151,.16)}
+.upload-tile input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.upload-n{position:absolute;left:12px;top:10px;color:#7ca7d0;font-size:9px;letter-spacing:.12em}
+.upload-icon{width:37px;height:37px;display:grid;place-items:center;border:1px solid rgba(101,186,255,.3);border-radius:11px;color:#8bd1ff;font-size:22px}
+.upload-tile b{font-size:12px}.upload-tile small,.upload-file{font-size:9px;color:#809bb8;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upload-tile.selected .upload-icon{background:#267bbd;color:white}.reject-note{font-style:normal;color:#ff9ba5;font-size:9px;position:relative;z-index:1}
+.batch-foot{display:flex;align-items:center;justify-content:space-between;gap:15px;border-top:1px solid rgba(112,181,255,.12);padding-top:15px}.batch-state{font-size:10px;color:#94aeca}
+.batch-foot .red-btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.6)}
+.person-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:15px}
+.person-card{display:flex;align-items:center;gap:12px;padding:14px;text-align:left;color:#f2f7ff;border:1px solid rgba(113,177,255,.15);border-radius:14px;background:linear-gradient(145deg,rgba(14,31,54,.84),rgba(7,17,32,.83));cursor:pointer}
+.person-card .avatar{width:42px;height:42px;flex:0 0 42px}.person-main{flex:1;min-width:0}.person-main b,.person-main small{display:block}.person-main small{margin-top:4px;color:#8fa8c4;font-size:9px}
+.request-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid rgba(113,177,255,.12)}.request-row>div:first-child{display:grid;gap:5px}.request-row small{font-size:10px;color:#90a5c0}
+.review-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.review-photo{padding:12px;border:1px solid rgba(113,177,255,.15);border-radius:13px;background:rgba(5,17,32,.5);display:grid;gap:8px}
+.review-photo img{width:100%;height:145px;object-fit:cover;border-radius:9px;background:#07111f}.review-photo b{font-size:11px}.review-photo small{font-size:9px;color:#8fa5bf}.review-photo .actions{display:flex;gap:6px;flex-wrap:wrap}.review-photo .actions button{flex:1;padding:8px 5px;font-size:9px}
+#toast{position:fixed;z-index:99999;right:22px;bottom:22px;padding:12px 17px;border-radius:11px;background:#12345a;border:1px solid #6bb8ff55;color:#eff8ff;opacity:0;transform:translateY(8px);pointer-events:none;transition:.2s;font-size:12px}#toast.show{opacity:1;transform:translateY(0)}
+.org-tree{padding:12px}.org-branches{margin-top:10px}
+.hidden{display:none!important}
+@media(max-width:900px){.batch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.review-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.batch-grid,.person-grid,.review-photo-grid{grid-template-columns:1fr}.batch-foot,.request-row{align-items:stretch;flex-direction:column}.batch-foot button{width:100%}.internship-tabs{display:grid;grid-template-columns:1fr}.internship-tabs .tab{min-width:0}.upload-tile{min-height:135px}}
+</style></head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div><div class="grain"></div>
 <aside class="sidebar" id="sidebar">
