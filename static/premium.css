@@ -341,3 +341,10 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 }
 
 .handbook-editor{width:100%;min-height:560px;resize:vertical;line-height:1.6;font:13px/1.6 ui-monospace,monospace}.handbook-content{white-space:normal;line-height:1.8;color:#dce8fa;font-size:13px}.handbook-content br{display:block;content:"";margin:4px 0}
+
+.handbook-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
+.handbook-tabs .tab{flex:1 1 180px;min-width:150px;padding:13px 14px;border:1px solid rgba(255,255,255,.1);border-radius:13px;background:rgba(255,255,255,.035);color:var(--text);cursor:pointer}
+.handbook-tabs .tab.active{background:linear-gradient(110deg,rgba(177,79,225,.22),rgba(91,113,220,.18));border-color:rgba(218,160,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 22px rgba(73,31,112,.15)}
+.handbook-editor{min-height:480px;line-height:1.65;white-space:pre-wrap}
+.handbook-content{font-size:14px;line-height:1.8;white-space:normal;color:var(--text)}
+@media(max-width:700px){.handbook-tabs{display:grid;grid-template-columns:1fr 1fr}.handbook-tabs .tab{min-width:0}}
