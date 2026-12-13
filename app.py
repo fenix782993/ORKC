@@ -66,7 +66,7 @@ def init():
    CREATE TABLE IF NOT EXISTS applications(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),status TEXT,created TEXT,decided TEXT,decided_by TEXT);
    CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
-   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BYTEA NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
+   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BYTEA NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
    CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
    CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
@@ -93,6 +93,8 @@ init()
 with connect() as c:
  if not c.execute("SELECT id FROM handbook WHERE id=1").fetchone():
   c.execute("INSERT INTO handbook(id,content,updated,updated_by) VALUES(1,?,?,?)",("БАЗОВЫЙ ЭКЗАМЕН (Б/Э)\n\nПРАВИЛА ПРИНЯТИЯ Б/Э ДЛЯ ОРЛС\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т.д.\n2. На полный, чёткий ответ даётся 1 минута. Превышение времени засчитывается как ошибка.\n3. Если сдающий покинет область — Б/Э не сдан.\n4. Обязательно задать все вопросы ниже.\n5. Б/Э проводится не менее 7 минут.\n\nВОПРОСЫ\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\n3. Если при досмотре найдено 4 грамма мятной пудры, какая мера ответственности? Ответ: 15.1 КоАП РФ.\n4. Если гражданин публично клевещет на другого гражданина, какая ответственность и кто может привлечь? Ответ: 14.2 КоАП, третье лицо (сотрудник правоохранительного органа) или суд.\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность? Ответ: 43 УК.\n6. Может ли сотрудник полиции задержать подозреваемого и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\n7. Какая ответственность за нецензурную брань в общественном месте? Ответ: грубое нарушение — 17 УК; негрубое — 17.1 КоАП.\n8. Каковы действия, если человек зайдёт на территорию служебной парковки УМВД?\n9. Через какое время сотрудник, уснувший в строю, привлекается к ответственности? Ответ: не менее 3 минут, 3.9 ВУ.\n10. Ответственность за выпрашивание повышения или одобрения рапорта? Ответ: 3.17 ВУ.\n11. На каком основании надеть мешок на неадекватного задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\n13. При обнаружении пистолета TT при досмотре ваши действия? Ответ: задержать по причине 19 УК.\n14. Ответственность за парковку личного автомобиля вне реестра на АП УМВД? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\n15. Ответственность за слежку за военнослужащими УФСБ? Ответ: выговор за 29 ФП.\n16. Ответственность за нарушение субординации? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\n17. Какие конституционные права назовёте задержанному?\n18. Ответственность за открытое ношение оружия? Ответ: 17.6 КоАП.\n19. На каком основании проводится личный досмотр? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\n\nСИСТЕМА ПОВЫШЕНИЯ ОРЛС\nСтажёр → Инструктор: 5 БЭ, 3 лекции рядовому составу, 2 практики задержания.\nПрапорщик → Младший лейтенант: 3 БЭ, 5 лекций рядовым, 5 лекций ОБ ППСП, 2 тренировки ОБ ППСП, 3 практики задержания.\nМладший лейтенант → Лейтенант: 5 БЭ, 8 лекций рядовым, 7 лекций ОБ ППСП, 4 тренировки ОБ ППСП, 4 практики задержания.\nЛейтенант → Старший лейтенант: 7 БЭ, 11 лекций рядовым, 9 лекций ОБ ППСП, 6 тренировок ОБ ППСП, 5 практик задержания.\nСтарший лейтенант → Капитан: 10 БЭ, 14 лекций рядовым, 12 лекций ОБ ППСП, 8 тренировок ОБ ППСП, 7 практик задержания.\nКапитан → Майор: 150 фиксаций общей работы.\nМайор → Подполковник: 250 фиксаций общей работы.\n\nСНЯТИЕ ВНУТРЕННЕГО ВЫГОВОРА\nНа снятие выговора даётся 5 суток. Если выговор не снят в срок, сотрудник исключается из отдела.\nИнструкторы и стажёры: 5 БЭ, 7 лекций рядовым, 7 лекций ОБ ППСП, 6 тренировок ОБ ППСП, 5 практик у рядовых.\nСтаршие инструкторы: 4 БЭ, 6 лекций рядовым, 6 лекций ОБ ППСП, 4 тренировки ОБ ППСП, 4 практики у рядовых, проверить 15 рапортов.\nЗаместители начальника: проверить 15 рапортов, провести 3 тренировки и 3 лекции личному составу ОРЛС, провести 3 набора в ОРЛС.",now(),"Система"));c.commit()
+ if not c.execute("SELECT id FROM program_config WHERE id=1").fetchone():
+  c.execute("INSERT INTO program_config(id,criteria,updated,updated_by) VALUES(1,?,?,?)",("Стажёр → Инструктор: 5 БЭ, 3 лекции рядовому составу, 2 практики задержания. Каждое задание подтверждается двумя скриншотами. Отправить комплект можно только после заполнения всех заданий.",now(),"Система"));c.commit()
 def me(req):
  uid=req.session.get("uid")
  if not uid:return None
@@ -267,7 +269,21 @@ def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
  audit(actor["nickname"],t["nickname"],"Задание принято" if decision=="approve" else "Задание отклонено",t["category"]+" №"+str(t["task_no"])+((": "+note.strip()) if note.strip() else ""))
  vk_send(("Принято" if decision=="approve" else "Отклонено")+" задание: "+t["nickname"]+" · "+t["category"]+" №"+str(t["task_no"])+" · "+actor["nickname"]+(("\nПричина: "+note.strip()) if note.strip() else ""));return {"ok":True}
 
-@app.get("/api/handbook")
+
+@app.get("/api/program")
+def get_program(req:Request):
+ u=require_user(req)
+ with connect() as c:r=c.execute("SELECT criteria,updated,updated_by FROM program_config WHERE id=1").fetchone()
+ return {"criteria":r["criteria"] if r else "","updated":r["updated"] if r else None,"updated_by":r["updated_by"] if r else None,"can_edit":manager(u)}
+@app.post("/api/program")
+def save_program(req:Request,criteria:str=Form(...)):
+ u=require_user(req)
+ if not manager(u):raise HTTPException(403,"Изменять программу может только начальник или заместитель.")
+ if len(criteria)>30000:raise HTTPException(413,"Текст критериев слишком большой.")
+ with connect() as c:c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(criteria,now(),u["nickname"]));c.commit()
+ audit(u["nickname"],"Программа стажировки","Изменены критерии","Обновлены критерии стажировки")
+ return {"ok":True}
+\n@app.get("/api/handbook")
 def get_handbook(req:Request):
  u=require_user(req)
  with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
