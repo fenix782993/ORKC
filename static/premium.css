@@ -93,7 +93,7 @@ html{background:#050d19!important}body{background:transparent!important;position
 /* AMAZING ONLINE — violet / pink glass identity */
 :root{--bg:#10071b;--panel:rgba(27,10,39,.82);--panel2:rgba(35,12,49,.92);--line:rgba(236,111,255,.19);--red:#e879f9;--red2:#a21caf;--accent:#e879f9;--accent2:#fb7185;--text:#fff5ff;--muted:#b9a1c4;--shadow:0 18px 50px rgba(5,0,15,.42)}
 html,body{background:#10071b!important;color:#fff5ff}
-body:before{background:linear-gradient(90deg,rgba(13,5,25,.78),rgba(19,5,31,.52)),radial-gradient(ellipse at 12% 5%,rgba(192,38,211,.33),transparent 45%),radial-gradient(ellipse at 88% 18%,rgba(236,72,153,.26),transparent 42%),linear-gradient(145deg,#160923,#090611 78%)!important}
+body:before{background:linear-gradient(90deg,rgba(13,5,25,.78),rgba(19,5,31,.52)),radial-gradient(ellipse at 12% 5%,rgba(192,38,211,.33),transparent 45%),radial-gradient(ellipse at 88% 18%,rgba(236,72,153,.26),transparent 42%),url("/assets/police-background.jpg") center 38%/cover no-repeat!important}
 .sidebar{background:linear-gradient(180deg,rgba(24,8,37,.97),rgba(12,5,22,.99))!important;border-right-color:#e879f933!important}
 .brand-mark{background:linear-gradient(145deg,#a21caf,#ec4899)!important;box-shadow:0 8px 28px #c026d333!important}
 .nav-item:hover{background:#c026d31c!important}.nav-item.active{background:linear-gradient(100deg,#c026d344,#ec489922)!important;box-shadow:inset 3px 0 #f0abfc!important}
