@@ -236,7 +236,7 @@ async def vk_callback(req:Request):
   o=b.get("object",{});p=o.get("payload",{})
   try:
    p=json.loads(p) if isinstance(p,str) else p;sender=str(o.get("user_id",""))
-   if VK_ADMIN_IDS and sender not in VK_ADMIN_IDS:raise HTTPException(403,"VK user is not authorized")
+   if not VK_ADMIN_IDS or sender not in VK_ADMIN_IDS:raise HTTPException(403,"VK user is not authorized")
    if p.get("cmd") in ("approve","reject"):decide(int(p["id"]),p["cmd"],"VK:"+sender)
   except HTTPException:raise
   except Exception:log.exception("VK callback error")
