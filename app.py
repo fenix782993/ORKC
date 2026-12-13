@@ -55,7 +55,7 @@ class PgCompat:
    else:self.conn.rollback()
   finally:self.conn.close()
 def connect():
- if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=0))
+ if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=None))
  c=sqlite3.connect(DB,timeout=20);c.row_factory=sqlite3.Row;return c
 def password_hash(p):
  s=secrets.token_bytes(16);return s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p.encode(),s,310000).hex()
