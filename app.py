@@ -98,7 +98,7 @@ def me(req):
 def is_owner(u):return bool(u and u.get("nickname","").casefold()==OWNER.casefold())
 def approved(u):return bool(u and u["status"]=="approved")
 def manager(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника"))
-def can_review(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника","Инструктор","Старший инструктор"))
+def can_review(u):return manager(u)
 def require_user(req):
  u=me(req)
  if not approved(u):raise HTTPException(403,"Нет доступа.")
