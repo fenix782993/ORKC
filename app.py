@@ -74,10 +74,10 @@ def progress(uid):
  return out
 def decide(aid,decision,actor):
  with connect() as c:
-  a=c.execute("SELECT a.*,u.id uid,u.nickname FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?",(aid,)).fetchone()
+  a=c.execute("SELECT a.*,u.id uid,u.nickname,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?",(aid,)).fetchone()
   if not a or a["status"]!="pending":raise HTTPException(404,"Заявка уже обработана.")
   c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",now(),actor,aid))
-  c.execute("UPDATE users SET status=?,role='Стажёр' WHERE id=?",("approved" if decision=="approve" else "rejected",a["uid"]));c.commit()
+  c.execute("UPDATE users SET status=?,role=? WHERE id=?",("approved" if decision=="approve" else "rejected",a["requested_role"] if decision=="approve" else "Стажёр",a["uid"]));c.commit()
  audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
  vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка ОРЛС: "+a["nickname"]+" · "+actor)
 @app.get("/")
@@ -97,7 +97,7 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
   except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
   try:
-   cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр","Стажёр",now(),join_date or None))
+   cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
    uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid;c.commit()
   except sqlite3.IntegrityError:raise HTTPException(409,"Такой ник уже зарегистрирован.")
  req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
@@ -109,6 +109,11 @@ def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
  req.session["uid"]=u["id"];return {"ok":True}
 @app.post("/api/logout")
 def logout(req:Request):req.session.clear();return {"ok":True}
+@app.get("/api/session")
+def session_info(req:Request):
+ u=me(req)
+ if not u:return {"user":None}
+ return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u)}
 @app.get("/api/me")
 def get_me(req:Request):
  u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
