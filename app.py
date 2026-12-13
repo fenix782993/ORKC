@@ -130,7 +130,8 @@ def progress(uid,config=None):
  with connect() as c:rows=c.execute("SELECT category,status FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
  out={x["name"]:{"approved":0,"total":x["count"]} for x in sections}
  for r in rows:
-  if r["category"] in out and r["status"]=="approved":out[r["category"]]["approved"]+=1
+  if r["category"] in out and r["status"]=="approved" and int(r.get("task_no") or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
+ for item in out.values():item["approved"]=min(item["approved"],item["total"])
  return out
 def decide(aid,decision,actor):
  with connect() as c:
@@ -273,7 +274,7 @@ def internship_promote(uid:int,req:Request):
   required=sum(x["count"] for x in program_config()["sections"])
   if count<required:raise HTTPException(400,f"Сначала должны быть зачтены все {required} заданий.")
   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,));c.commit()
- audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: 10 из 10 заданий зачтено")
+ audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: все актуальные задания зачтены")
  vk_send("Стажировка завершена\nСотрудник: "+target["nickname"]+"\nНазначен на должность: Инструктор\nРешение: "+actor["nickname"])
  return {"ok":True}
 @app.post("/api/internship/{task_id}/{decision}")
