@@ -348,3 +348,15 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 .handbook-editor{min-height:480px;line-height:1.65;white-space:pre-wrap}
 .handbook-content{font-size:14px;line-height:1.8;white-space:normal;color:var(--text)}
 @media(max-width:700px){.handbook-tabs{display:grid;grid-template-columns:1fr 1fr}.handbook-tabs .tab{min-width:0}}
+
+/* Handbook and internship criteria: glass cards with clear reading hierarchy */
+.handbook-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.handbook-tabs .tab,.internship-tabs .tab{border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.045);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-radius:13px;padding:11px 14px}
+.handbook-tabs .tab.active,.internship-tabs .tab.active{background:linear-gradient(110deg,rgba(184,83,222,.25),rgba(67,113,204,.2));border-color:rgba(231,185,255,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 22px rgba(60,24,93,.2)}
+.handbook-content{white-space:normal;line-height:1.8;font-size:14px;color:rgba(245,241,255,.9);padding:20px;border:1px solid rgba(255,255,255,.1);border-radius:17px;background:rgba(9,8,27,.35);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.handbook-editor{min-height:360px;line-height:1.65}
+.criteria-row{padding:18px!important;background:rgba(255,255,255,.045)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:17px!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.criteria-row label{display:block;margin:10px 0;color:rgba(240,235,255,.82);font-size:12px}
+.criteria-row .input{margin-top:6px}
+.criteria-row .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:650px){.criteria-row .form-grid{grid-template-columns:1fr}.handbook-tabs{gap:6px}.handbook-tabs .tab{padding:9px 10px;font-size:11px}}
