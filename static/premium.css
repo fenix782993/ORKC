@@ -210,3 +210,38 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 .reference-stat[data-go="requests"] i{background-image:url("/assets/icons8-червы-64.png")!important}
 .reference-stat[data-go="reviews"] i{background-image:url("/assets/icons8-бронированный-нагрудник-64.png")!important}
 .reference-stat[data-go="internship"] i{background-image:url("/assets/icons8-игры-64.png")!important}
+
+/* FINAL ICONS8 LAYOUT PATCH — keep current visual theme */
+.brand-mark{
+  width:48px!important;height:48px!important;min-width:48px!important;
+  display:grid!important;place-items:center!important;
+  font-size:25px!important;line-height:1!important;color:#fff!important;
+  background:linear-gradient(145deg,#33224f,#17142c)!important;
+  background-image:none!important;border:1px solid rgba(224,190,255,.35)!important;
+  box-shadow:0 0 18px rgba(177,103,255,.16)!important;
+}
+.brand-mark span{display:none!important}
+/* Sidebar icons: stable center alignment, no clipped glyphs */
+.nav-item{display:grid!important;grid-template-columns:36px minmax(0,1fr) auto!important;align-items:center!important;column-gap:10px!important;min-height:48px!important;padding:6px 12px!important}
+.nav-item i{width:36px!important;height:36px!important;min-width:36px!important;flex:none!important;display:block!important;font-size:0!important;background-repeat:no-repeat!important;background-position:center!important;background-size:25px 25px!important}
+.nav-item span{min-width:0!important;line-height:1.2!important}
+.nav-item em{justify-self:end!important;font-style:normal!important}
+/* Actual supplied Icons8 PNGs distributed across dashboard cards */
+.reference-quick .quick-card{display:grid!important;grid-template-columns:52px minmax(0,1fr) 18px!important;align-items:center!important;column-gap:13px!important;min-height:84px!important;padding:14px 16px!important}
+.reference-quick .quick-card>span{
+ width:52px!important;height:52px!important;min-width:52px!important;
+ display:block!important;border-radius:14px!important;font-size:0!important;
+ background-repeat:no-repeat!important;background-position:center!important;background-size:34px 34px!important;
+}
+.reference-quick .quick-card:nth-child(1)>span{background-image:url("/assets/icons8-рыцарский-шлем-64.png")!important}
+.reference-quick .quick-card:nth-child(2)>span{background-image:url("/assets/icons8-червы-64.png")!important}
+.reference-quick .quick-card:nth-child(3)>span{background-image:url("/assets/icons8-бронированный-нагрудник-64.png")!important}
+.reference-quick .quick-card:nth-child(4)>span{background-image:url("/assets/icons8-король-64.png")!important}
+.reference-quick .quick-card>div{min-width:0!important}
+.reference-quick .quick-card em{justify-self:end!important}
+/* Give dashboard statistic tiles distinct matching icons */
+.reference-stats .reference-stat i{width:42px!important;height:42px!important;flex:0 0 42px!important;background-repeat:no-repeat!important;background-position:center!important;background-size:27px 27px!important;font-size:0!important}
+.reference-stats .reference-stat:nth-child(1) i{background-image:url("/assets/icons8-рыцарский-щит-64.png")!important}
+.reference-stats .reference-stat:nth-child(2) i{background-image:url("/assets/icons8-червы-64.png")!important}
+.reference-stats .reference-stat:nth-child(3) i{background-image:url("/assets/icons8-щит-64.png")!important}
+.reference-stats .reference-stat:nth-child(4) i{background-image:url("/assets/icons8-рыцарский-шлем-64.png")!important}
