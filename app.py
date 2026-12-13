@@ -18,6 +18,7 @@ VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.st
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
 app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET") or "orls-dev-session-secret-change-in-render",max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
+app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
 def connect():
  c=sqlite3.connect(DB,timeout=20);c.row_factory=sqlite3.Row;return c
