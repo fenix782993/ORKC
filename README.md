@@ -23,7 +23,7 @@ uvicorn app:app --reload
 `render.yaml` настроен на постоянный диск `/var/data`. Для сохранения SQLite и аватаров после перезапуска нужен Render Persistent Disk (платный тариф). Добавь `OWNER_PASSWORD` в Environment. Без него владелец не создаётся.
 
 ## VK
-Включи Callback API у сообщества и укажи `https://ТВОЙ-ДОМЕН/vk/callback`, API 5.199, события `confirmation` и `message_event`. В переменные окружения добавь `VK_GROUP_TOKEN`, `VK_PEER_ID`, `VK_CONFIRMATION_CODE`, `VK_SECRET`. Не публикуй токен в репозитории.
+Включи Callback API у сообщества и укажи `https://ТВОЙ-ДОМЕН/vk/callback`, API 5.199, события `confirmation` и `message_event`. В переменные окружения добавь `VK_GROUP_TOKEN`, `VK_PEER_ID`, `VK_CONFIRMATION_CODE`, `VK_SECRET`, `VK_ADMIN_IDS` (VK numeric user IDs allowed to approve/reject). Не публикуй токен в репозитории.
 
 ## Важно
-SQLite-файл и папка `static/uploads` должны располагаться на постоянном диске в production. Для Render это настроено через `/var/data` для БД; при необходимости перенеси и папку аватаров на тот же диск.
+SQLite-файл и папка `static/uploads` должны располагаться на постоянном диске в production. Для Render база и аватары настроены на `/var/data`.
