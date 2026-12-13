@@ -291,7 +291,7 @@ def get_handbook(req:Request):
  with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
  raw=row["content"] if row and row["content"] else DEFAULT_HANDBOOK
  try:sections=json.loads(raw)
- except Exception:sections={"Базовый экзамен":raw,"Система повышения":"","Снятие внутреннего выговора":"","Лекции":""}
+ except Exception:sections=json.loads(DEFAULT_HANDBOOK)
  return {"sections":sections,"updated":row["updated"] if row else None,"updated_by":row["updated_by"] if row else None,"can_edit":manager(u)}
 @app.post("/api/handbook")
 def save_handbook(req:Request,content:str=Form(...)):
