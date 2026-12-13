@@ -89,3 +89,26 @@ html{background:#050d19!important}body{background:transparent!important;position
 .role-badge{display:inline-flex!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;line-height:1.25!important;min-height:30px!important;padding:7px 12px!important;max-width:100%;background-image:none!important;text-shadow:none!important;letter-spacing:0!important}
 .role-deputy{color:#f4c4ff!important;background:linear-gradient(110deg,#74008c,#a20bb4)!important;border:1px solid #e45bff77!important}
 .role-head{color:#062408!important;background:linear-gradient(110deg,#45ed52,#a3ff7b)!important;border:1px solid #5dff7088!important}
+
+/* AMAZING ONLINE — violet / pink glass identity */
+:root{--bg:#10071b;--panel:rgba(27,10,39,.82);--panel2:rgba(35,12,49,.92);--line:rgba(236,111,255,.19);--red:#e879f9;--red2:#a21caf;--accent:#e879f9;--accent2:#fb7185;--text:#fff5ff;--muted:#b9a1c4;--shadow:0 18px 50px rgba(5,0,15,.42)}
+html,body{background:#10071b!important;color:#fff5ff}
+body:before{background:linear-gradient(90deg,rgba(13,5,25,.78),rgba(19,5,31,.52)),radial-gradient(ellipse at 12% 5%,rgba(192,38,211,.33),transparent 45%),radial-gradient(ellipse at 88% 18%,rgba(236,72,153,.26),transparent 42%),linear-gradient(145deg,#160923,#090611 78%)!important}
+.sidebar{background:linear-gradient(180deg,rgba(24,8,37,.97),rgba(12,5,22,.99))!important;border-right-color:#e879f933!important}
+.brand-mark{background:linear-gradient(145deg,#a21caf,#ec4899)!important;box-shadow:0 8px 28px #c026d333!important}
+.nav-item:hover{background:#c026d31c!important}.nav-item.active{background:linear-gradient(100deg,#c026d344,#ec489922)!important;box-shadow:inset 3px 0 #f0abfc!important}
+.account-btn,.red-btn{background:linear-gradient(115deg,#a21caf,#db2777)!important;border-color:#f0abfc77!important;box-shadow:0 8px 24px #c026d326!important}
+.panel,.stat,.card,.service,.question,.review-head,.profile-card,.hero-copy,.hero-visual,.reference-stat,.reference-activity,.reference-events,.reference-roster,.command-dashboard,.quick-card,.exam-one,.exam-gate,.result-card,.request-panel,.person-card,.org-group,.announcement-row,.calendar-card{border-color:#e879f933!important;background:linear-gradient(145deg,rgba(42,16,57,.86),rgba(18,8,31,.88))!important}
+.badge{border-color:#e879f933!important}.badge.ok{color:#86efac!important}.badge.warn{color:#fcd34d!important}
+.select,.input,.textarea,.answer,.modal input,.modal select{background:rgba(16,6,27,.9)!important;border-color:#d946ef44!important}
+.role-head{color:#bbf7d0!important;background:linear-gradient(110deg,#14532d,#16a34a)!important}
+.role-deputy{color:#fae8ff!important;background:linear-gradient(110deg,#86198f,#c026d3)!important}
+.role-senior{color:#fde68a!important;background:linear-gradient(110deg,#92400e,#d97706)!important}
+.role-instructor{color:#bae6fd!important;background:linear-gradient(110deg,#075985,#0284c7)!important}
+.role-trainee{color:#fecdd3!important;background:linear-gradient(110deg,#9f1239,#e11d48)!important}
+.reference-head{position:relative;overflow:hidden;border:1px solid #e879f933;border-radius:22px;padding:28px 30px;margin-bottom:22px;background:linear-gradient(112deg,rgba(88,28,135,.45),rgba(157,23,77,.25),rgba(30,10,48,.55));box-shadow:0 20px 60px #09001266}
+.reference-head:after{content:"";position:absolute;right:-80px;top:-170px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,#e879f944,transparent 68%);pointer-events:none}
+.reference-head h1{position:relative;z-index:1}.reference-head p{color:#c6a8d3}.reference-head-user{position:relative;z-index:1}
+.hero-copy,.hero-visual{border-radius:22px}.section-tag,.eyebrow{color:#f0abfc!important}
+#toast{background:linear-gradient(110deg,#581c87,#9d174d)!important;border-color:#e879f966!important}
+@media(prefers-reduced-motion:no-preference){.panel,.person-card,.nav-item,.red-btn,.account-btn{transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}.person-card:hover{transform:translateY(-2px);border-color:#e879f977!important}}
