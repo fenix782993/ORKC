@@ -203,3 +203,10 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 .mobile-nav button:nth-child(4){background-image:url("/assets/icons8-рыцарский-шлем-64.png")!important}
 .mobile-nav button:nth-child(5){background-image:url("/assets/icons8-король-64.png")!important}
 .mobile-nav button small{font-size:10px!important}
+
+/* Uploaded artwork for dashboard action tiles. */
+.reference-stat i{display:grid!important;place-items:center!important;width:42px!important;height:42px!important;border-radius:13px!important;background:rgba(113,63,169,.2) url("/assets/icons8-рыцарский-щит-64.png") center/27px 27px no-repeat!important;font-size:0!important}
+.reference-stat[data-go="roster"] i{background-image:url("/assets/icons8-рыцарский-шлем-64.png")!important}
+.reference-stat[data-go="requests"] i{background-image:url("/assets/icons8-червы-64.png")!important}
+.reference-stat[data-go="reviews"] i{background-image:url("/assets/icons8-бронированный-нагрудник-64.png")!important}
+.reference-stat[data-go="internship"] i{background-image:url("/assets/icons8-игры-64.png")!important}
