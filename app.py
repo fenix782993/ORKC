@@ -267,19 +267,10 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: 10\\nСкриншотов: 20")
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
-def internship_promote(uid:int,req:Request):
+def internship_promote_legacy(uid:int,req:Request):
  actor=require_user(req)
- if not manager(actor):raise HTTPException(403,"Назначать инструкторов может только руководство.")
- with connect() as c:
-  target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
-  if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден.")
-  count=c.execute("SELECT COUNT(*) AS total FROM internship_tasks WHERE user_id=? AND status='approved'",(uid,)).fetchone()["total"]
-  required=sum(x["count"] for x in program_config()["sections"])
-  if count<required:raise HTTPException(400,f"Сначала должны быть зачтены все {required} заданий.")
-  c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,));c.commit()
- audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: все актуальные задания зачтены")
- vk_send("Стажировка завершена\nСотрудник: "+target["nickname"]+"\nНазначен на должность: Инструктор\nРешение: "+actor["nickname"])
- return {"ok":True}
+ if not manager(actor):raise HTTPException(403,"Недостаточно прав.")
+ raise HTTPException(410,"Используйте пошаговую проверку полного комплекта стажировки.")
 @app.post("/api/internship/bundle/{uid}/{decision}")
 def internship_bundle_decision(uid:int,decision:str,req:Request):
  actor=require_user(req)
@@ -311,19 +302,10 @@ def internship_bundle_decision(uid:int,decision:str,req:Request):
   vk_send("Стажировка отклонена; аккаунт удалён\\nСотрудник: "+target["nickname"]+"\\nРешение: "+actor["nickname"])
  return {"ok":True,"decision":decision}
 @app.post("/api/internship/{task_id}/{decision}")
-def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
+def internship_review_legacy(task_id:int,decision:str,req:Request,note:str=Form("")):
  actor=require_user(req)
- if not can_review(actor):raise HTTPException(403,"Нет прав на проверку.")
- if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
- if decision=="reject" and len(note.strip())<3:raise HTTPException(400,"Укажите причину отказа.")
- with connect() as c:
-  t=c.execute("SELECT t.*,u.nickname FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.id=?",(task_id,)).fetchone()
-  if not t or t["status"]!="pending":raise HTTPException(404,"Работа уже проверена или не найдена.")
-  c.execute("UPDATE internship_tasks SET status=?,review_note=?,reviewed=?,reviewed_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",note.strip(),now(),actor["nickname"],task_id));c.commit()
- audit(actor["nickname"],t["nickname"],"Задание принято" if decision=="approve" else "Задание отклонено",t["category"]+" №"+str(t["task_no"])+((": "+note.strip()) if note.strip() else ""))
- vk_send(("Принято" if decision=="approve" else "Отклонено")+" задание: "+t["nickname"]+" · "+t["category"]+" №"+str(t["task_no"])+" · "+actor["nickname"]+(("\nПричина: "+note.strip()) if note.strip() else ""));return {"ok":True}
-
-
+ if not manager(actor):raise HTTPException(403,"Нет прав на проверку.")
+ raise HTTPException(410,"Работы проверяются только комплектом: экзамены, лекции и практики последовательно.")
 @app.get("/api/program")
 def get_program(req:Request):
  u=require_user(req)
