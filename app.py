@@ -15,7 +15,7 @@ TASKS={"Экзамены":("Провести базовый экзамен",5),"
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET","")
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
-app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET",secrets.token_urlsafe(48)),https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET") or "orls-dev-session-secret-change-in-render",max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 def now():return datetime.now(timezone.utc).isoformat()
 def connect():
