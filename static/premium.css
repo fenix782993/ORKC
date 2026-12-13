@@ -53,3 +53,27 @@ button:active{transform:translateY(0) scale(.985)}
 .brand-mark span{display:none!important}
 .auth-mark{font-size:0!important;width:58px;height:58px;border-radius:15px!important}
 .avatar{color:transparent!important;border-radius:13px!important}
+
+/* Internship task pairs and image review */
+.upload-task{padding:14px;border:1px solid rgba(113,177,255,.15);border-radius:14px;background:rgba(3,13,26,.45);min-width:0}
+.upload-task-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.upload-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.upload-pair .upload-tile{min-height:145px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;border:1px dashed rgba(112,181,255,.28);border-radius:11px;background:rgba(14,38,65,.42);cursor:pointer}
+.upload-pair .upload-tile input{width:100%;max-width:100%;font-size:9px;color:#90a8c4}
+.upload-pair .upload-tile input::file-selector-button{padding:6px 8px;border:0;border-radius:7px;background:#1c5c99;color:white;font-size:9px;cursor:pointer}
+.upload-pair .upload-tile.selected{border-style:solid;border-color:#55c7a0;background:rgba(32,157,116,.1)}
+.upload-pair .upload-file{font-size:9px;color:#9db5d0;max-width:100%;overflow-wrap:anywhere}
+.upload-task .reject-note{display:block;margin-top:10px}
+.review-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.review-pair a{display:block;min-width:0}
+.review-pair img{width:100%;height:135px;object-fit:cover;border-radius:9px;background:#07111f}
+.review-photo{align-content:start}
+body{background-color:#050d19}
+body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(90deg,rgba(3,10,20,.84),rgba(3,10,20,.56)),radial-gradient(ellipse at 76% 22%,rgba(35,120,205,.22),transparent 48%),linear-gradient(145deg,#071629,#030914 72%)}
+.role-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;font-size:10px;font-weight:800;border:1px solid currentColor}
+.role-head{color:#ff777e!important;background:#ff45551a!important}
+.role-deputy{color:#c39aff!important;background:#9652ff18!important}
+.role-senior{color:#ffc36e!important;background:#ffad3218!important}
+.role-instructor{color:#65c9ff!important;background:#289dff18!important}
+.role-trainee{color:#8ee6b4!important;background:#35d58a18!important}
+@media(max-width:600px){.upload-pair{grid-template-columns:1fr}.upload-pair .upload-tile{min-height:120px}.review-pair img{height:115px}}
