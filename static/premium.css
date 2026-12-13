@@ -140,3 +140,14 @@ input,textarea,select,[contenteditable="true"]{cursor:var(--amazing-cursor),text
 html,body,body *{cursor:var(--amazing-cursor),auto!important}
 a,button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],summary,.upload-tile{cursor:var(--amazing-cursor),pointer!important}
 input,textarea,select,[contenteditable="true"]{cursor:var(--amazing-cursor),text!important}
+
+
+/* FULL BLEED BACKGROUND: extend the supplied photo beneath the sidebar too */
+html{min-height:100%;background:transparent!important}
+body{min-height:100vh!important;min-height:100dvh!important;background:transparent!important;isolation:isolate!important;position:relative!important}
+body:before{content:""!important;display:block!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:-1!important;pointer-events:none!important;background-color:#10071b!important;background-image:linear-gradient(90deg,rgba(13,5,25,.46),rgba(19,5,31,.30)),url("/assets/police-background.jpg")!important;background-position:center center!important;background-size:cover!important;background-repeat:no-repeat!important;background-attachment:fixed!important;filter:none!important;animation:none!important}
+.sidebar{background:linear-gradient(180deg,rgba(24,8,37,.68),rgba(12,5,22,.76))!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
+.content{background:transparent!important;min-height:100vh!important;min-height:100dvh!important}
+.topbar,.mobile-head,.mobile-nav{background:rgba(15,6,27,.48)!important;backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important}
+.ambient,.grain{pointer-events:none!important}
+@media(max-width:760px){.sidebar{background:rgba(16,6,27,.82)!important;backdrop-filter:blur(12px)!important}}
