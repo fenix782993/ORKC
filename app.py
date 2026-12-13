@@ -12,6 +12,7 @@ STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
 TASKS={"Экзамены":("Провести базовый экзамен",5),"Лекции":("Провести лекцию для рядового состава",3),"Практики задержания":("Провести практику задержания",2)}
+PHOTOS_PER_TASK=2
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET","")
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
@@ -130,38 +131,50 @@ def roster(req:Request):
  with connect() as c:
   rows=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date,created FROM users WHERE status IN ('approved','removed') ORDER BY CASE role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,nickname")]
  return {"people":rows,"owner":is_owner(u)}
+def task_photos(value):
+ try:
+  parsed=json.loads(value or "[]")
+  return parsed if isinstance(parsed,list) else [value]
+ except Exception:return [value] if value else []
 @app.get("/api/internship")
 def internship(req:Request):
  u=require_user(req)
+ if u["role"]!="Стажёр":
+  return {"required":False,"tasks":[],"progress":{},"review_queue":[],"can_review":can_review(u),"eligible":False,"trainees":[]}
  with connect() as c:
   tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))]
   queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")]
   trainees=[]
   if manager(u):
    trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
- p=progress(u["id"]);return {"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
+ for row in tasks+queue:row["photos"]=task_photos(row.get("photo"))
+ p=progress(u["id"]);return {"required":True,"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
- if u["role"]!="Стажёр" and not is_owner(u):raise HTTPException(403,"Стажировка доступна только стажёрам.")
+ if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
  if category not in TASKS:raise HTTPException(400,"Неизвестная категория.")
- expected=TASKS[category][1]
- if len(photos)!=expected:raise HTTPException(400,"Для отправки приложите все "+str(expected)+" скриншотов этой вкладки.")
+ expected=TASKS[category][1]*PHOTOS_PER_TASK
+ if len(photos)!=expected:raise HTTPException(400,"Для отправки приложите по 2 скриншота к каждому заданию. Всего файлов: "+str(expected)+".")
  batch=[]
- for number,photo in enumerate(photos,1):
-  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read()
-  if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
-  name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);batch.append((number,"/static/uploads/"+name))
+ for task_no in range(1,TASKS[category][1]+1):
+  paths=[]
+  for photo in photos[(task_no-1)*PHOTOS_PER_TASK:task_no*PHOTOS_PER_TASK]:
+   ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
+   data=await photo.read()
+   if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+   name=secrets.token_hex(20)+ext;(UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
+  batch.append((task_no,json.dumps(paths,ensure_ascii=False)))
  submitted=now();title=TASKS[category][0]
  with connect() as c:
-  for number,path in batch:
+  for number,paths_json in batch:
    old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
    if old and old["status"]=="approved":continue
-   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(path,submitted,old["id"]))
-   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,path,submitted))
+   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
+   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
   c.commit()
- audit(u["nickname"],u["nickname"],"Отправлен комплект стажировки",category+" · "+str(expected)+" фото")
- vk_send("Новый комплект стажировки на проверку\\nСотрудник: "+u["nickname"]+"\\nКатегория: "+category+"\\nСкриншотов: "+str(expected))
+ audit(u["nickname"],u["nickname"],"Отправлен комплект стажировки",category+" · "+str(TASKS[category][1])+" заданий · "+str(expected)+" скриншотов")
+ vk_send("Новый комплект стажировки на проверку\nСотрудник: "+u["nickname"]+"\nКатегория: "+category+"\nЗаданий: "+str(TASKS[category][1])+"\nСкриншотов: "+str(expected))
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote(uid:int,req:Request):
