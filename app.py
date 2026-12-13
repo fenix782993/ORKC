@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 import requests
 from fastapi import FastAPI,Request,Form,UploadFile,File,HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
@@ -80,10 +80,9 @@ def decide(aid,decision,actor):
   c.execute("UPDATE users SET status=?,role='Стажёр' WHERE id=?",("approved" if decision=="approve" else "rejected",a["uid"]));c.commit()
  audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
  vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка ОРЛС: "+a["nickname"]+" · "+actor)
-@app.get("/",response_class=HTMLResponse)
+@app.get("/")
 def index(req:Request):
- u=me(req);page="dashboard" if approved(u) else "pending" if u and u["status"]=="pending" else "auth"
- return HTMLResponse(PAGE.replace("%%PAGE%%",page).replace("%%USER%%",json.dumps(u,ensure_ascii=False) if u else "null"))
+ return FileResponse(STATIC/"index.html")
 @app.get("/health")
 def health():return {"ok":True,"service":"ORLS"}
 @app.post("/api/register")
@@ -112,7 +111,7 @@ def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
 def logout(req:Request):req.session.clear();return {"ok":True}
 @app.get("/api/me")
 def get_me(req:Request):
- u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar")},"owner":is_owner(u),"internship":progress(u["id"])}
+ u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
 @app.post("/api/avatar")
 async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read()
@@ -120,6 +119,12 @@ async def avatar(req:Request,image:UploadFile=File(...)):
  name=secrets.token_hex(16)+ext;(UPLOADS/name).write_bytes(data)
  with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?",("/static/uploads/"+name,u["id"]));c.commit()
  audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":"/static/uploads/"+name}
+@app.get("/api/roster")
+def roster(req:Request):
+ u=require_user(req)
+ with connect() as c:
+  rows=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date,created FROM users WHERE status IN ('approved','removed') ORDER BY CASE role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,nickname")]
+ return {"people":rows,"owner":is_owner(u)}
 @app.get("/api/internship")
 def internship(req:Request):
  u=require_user(req)
