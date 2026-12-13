@@ -223,7 +223,7 @@ def internship(req:Request):
  required=u["role"]=="Стажёр"
  with connect() as c:
   tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))] if required else []
-  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")] if can_review(u) else []
+  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no")] if can_review(u) else []
   trainees=[]
   if manager(u):
    trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
@@ -277,6 +277,36 @@ def internship_promote(uid:int,req:Request):
  audit(actor["nickname"],target["nickname"],"Назначен инструктором","Стажировка: все актуальные задания зачтены")
  vk_send("Стажировка завершена\nСотрудник: "+target["nickname"]+"\nНазначен на должность: Инструктор\nРешение: "+actor["nickname"])
  return {"ok":True}
+@app.post("/api/internship/bundle/{uid}/{decision}")
+def internship_bundle_decision(uid:int,decision:str,req:Request):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Решение по стажировке доступно только начальнику и заместителю.")
+ if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
+ cfg=program_config()["sections"]
+ expected={(x["name"],n) for x in cfg for n in range(1,x["count"]+1)}
+ with connect() as c:
+  target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+  if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден или уже обработан.")
+  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
+  found={(x["category"],int(x["task_no"])) for x in tasks}
+  if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем разделам.")
+  if decision=="approve":
+   if any(x["status"] not in ("pending","approved") for x in tasks):raise HTTPException(400,"В комплекте есть отклонённые задания — запросите повторную отправку.")
+   c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=?",(now(),actor["nickname"],uid))
+   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,))
+  else:
+   c.execute("DELETE FROM internship_tasks WHERE user_id=?",(uid,))
+   c.execute("DELETE FROM applications WHERE user_id=?",(uid,))
+   c.execute("DELETE FROM reprimand_requests WHERE user_id=?",(uid,))
+   c.execute("DELETE FROM users WHERE id=?",(uid,))
+  c.commit()
+ if decision=="approve":
+  audit(actor["nickname"],target["nickname"],"Стажировка одобрена","Все разделы просмотрены; назначен инструктором")
+  vk_send("Стажировка одобрена\\nСотрудник: "+target["nickname"]+"\\nНовая должность: Инструктор\\nРешение: "+actor["nickname"])
+ else:
+  audit(actor["nickname"],target["nickname"],"Стажировка отклонена","Аккаунт удалён по решению руководства")
+  vk_send("Стажировка отклонена; аккаунт удалён\\nСотрудник: "+target["nickname"]+"\\nРешение: "+actor["nickname"])
+ return {"ok":True,"decision":decision}
 @app.post("/api/internship/{task_id}/{decision}")
 def internship_review(task_id:int,decision:str,req:Request,note:str=Form("")):
  actor=require_user(req)
@@ -321,6 +351,10 @@ def get_handbook(req:Request):
  raw=row["content"] if row and row["content"] else DEFAULT_HANDBOOK
  try:sections=json.loads(raw)
  except Exception:sections=json.loads(DEFAULT_HANDBOOK)
+ # Replace the legacy placeholder with the complete uploaded lecture and training reference.
+ if not sections.get("Лекции") or "Файл с полными текстами лекций" in sections.get("Лекции",""):
+  lecture_file=ROOT/"lectures.md"
+  if lecture_file.exists():sections["Лекции"]=lecture_file.read_text(encoding="utf-8")
  return {"sections":sections,"updated":row["updated"] if row else None,"updated_by":row["updated_by"] if row else None,"can_edit":manager(u)}
 @app.post("/api/handbook")
 def save_handbook(req:Request,content:str=Form(...)):
