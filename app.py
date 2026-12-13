@@ -139,16 +139,16 @@ def task_photos(value):
 @app.get("/api/internship")
 def internship(req:Request):
  u=require_user(req)
- if u["role"]!="Стажёр":
-  return {"required":False,"tasks":[],"progress":{},"review_queue":[],"can_review":can_review(u),"eligible":False,"trainees":[]}
+ required=u["role"]=="Стажёр"
  with connect() as c:
-  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))]
-  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")]
+  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))] if required else []
+  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' ORDER BY t.submitted")] if can_review(u) else []
   trainees=[]
   if manager(u):
    trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
  for row in tasks+queue:row["photos"]=task_photos(row.get("photo"))
- p=progress(u["id"]);return {"required":True,"tasks":tasks,"progress":p,"review_queue":queue if can_review(u) else [],"can_review":can_review(u),"eligible":all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
+ p=progress(u["id"]) if required else {}
+ return {"required":required,"tasks":tasks,"progress":p,"review_queue":queue,"can_review":can_review(u),"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
