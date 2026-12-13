@@ -17,7 +17,7 @@ OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Владелец"]
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID","")
 VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET",""); VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
-app=FastAPI(title="ОРЛС FENIX ONLINE")
+app=FastAPI(title="ОРЛС AMAZING ONLINE")
 app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET",secrets.token_urlsafe(48)),https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 
@@ -168,7 +168,7 @@ async def vk_callback(req:Request):
         except Exception:log.exception("VK callback error")
     return "ok"
 
-ort os, sqlite3, hashlib, secrets, hmac, json, logging
+import os, sqlite3, hashlib, secrets, hmac, json, logging
 from pathlib import Path
 from datetime import datetime, timezone
 import requests
@@ -187,7 +187,7 @@ OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Владелец"]
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID","")
 VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET",""); VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
-app=FastAPI(title="ОРЛС FENIX ONLINE")
+app=FastAPI(title="ОРЛС AMAZING ONLINE")
 app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET",secrets.token_urlsafe(48)),https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 
@@ -338,7 +338,7 @@ async def vk_callback(req:Request):
         except Exception:log.exception("VK callback error")
     return "ok"
 
-PAGE=r"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОРЛС — FENIX ONLINE</title>
+PAGE=r"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ОРЛС — AMAZING ONLINE</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;color:#f3f5ff;font:15px Segoe UI,Arial;background:#100d35 url('/static/background.svg') center/cover fixed no-repeat}body:before{content:'';position:fixed;inset:0;background:rgba(10,7,38,.43);backdrop-filter:blur(1px);z-index:-1}
 header{padding:18px 5%;display:flex;justify-content:space-between;align-items:center;background:#08081e66;border-bottom:1px solid #7387ff44;backdrop-filter:blur(16px)}.brand{font-weight:900;letter-spacing:2px}.brand span{color:#55cfff}.sub{font-size:11px;letter-spacing:1.5px;color:#aeb8df}main{max-width:1120px;margin:38px auto;padding:0 18px}.glass{background:#0c0d2bbd;border:1px solid #8799ff33;border-radius:20px;padding:24px;backdrop-filter:blur(18px);box-shadow:0 18px 70px #03031c66}.auth{max-width:460px;margin:6vh auto}.muted{color:#aab5d9}.field{display:block;width:100%;padding:13px;margin:8px 0 15px;background:#080d2d99;color:white;border:1px solid #53669d;border-radius:10px}.btn{padding:11px 15px;border:0;border-radius:10px;color:white;background:linear-gradient(110deg,#167eb8,#8838c9);cursor:pointer}.btn2{padding:10px 14px;border:1px solid #6479bb;border-radius:10px;color:white;background:#18234c;cursor:pointer}.danger{background:#812b50}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}.stat{padding:18px}.stat b{display:block;font-size:22px;margin-top:7px}.avatar{width:76px;height:76px;border-radius:50%;object-fit:cover;background:#26345f}.person{display:flex;align-items:center;gap:12px}.item{padding:13px 0;border-bottom:1px solid #7e8fff33}.pill{display:inline-block;border-radius:30px;padding:5px 10px;background:#203a68;color:#8de2ff;font-size:12px}select{background:#12183e;color:white;padding:8px;border:1px solid #6479bb;border-radius:8px}.hidden{display:none}#toast{position:fixed;right:20px;bottom:20px;padding:14px;background:#1b2b60;border-radius:12px;display:none}
@@ -351,7 +351,7 @@ function toast(s){var x=document.getElementById("toast");x.textContent=s;x.style
 async function api(url,opts){var r=await fetch(url,opts||{}),d=await r.json().catch(function(){return {detail:"Ошибка сервера"}});if(!r.ok)throw Error(d.detail||"Ошибка");return d}
 function fd(o){var f=new FormData();Object.keys(o).forEach(function(k){f.append(k,o[k])});return f}
 async function logout(){await api("/api/logout",{method:"POST"});location.reload()}
-function auth(){root.innerHTML='<section class="glass auth"><div class="sub">FENIX ONLINE / PERSONNEL</div><h1>Портал ОРЛС</h1><p class="muted">Закрытая система управления личным составом</p><p><button class="btn2" id="lt">Вход</button> <button class="btn2" id="rt">Регистрация</button></p><form id="lf"><label>Никнейм</label><input class="field" name="nickname" required><label>Пароль</label><input class="field" name="password" type="password" required><button class="btn">Войти</button></form><form id="rf" class="hidden"><label>Никнейм</label><input class="field" name="nickname" minlength="3" required><label>Пароль (от 8 символов)</label><input class="field" name="password" type="password" minlength="8" required><label>Маска в игре</label><input class="field" name="game_mask" required><label>Запрашиваемая должность</label><select class="field" name="requested_role"><option>Стажёр</option><option>Инструктор</option><option>Старший инструктор</option></select><button class="btn">Подать заявку</button></form><p class="muted">Доступ откроется только после одобрения руководства.</p></section>';
+function auth(){root.innerHTML='<section class="glass auth"><div class="sub">AMAZING ONLINE / PERSONNEL</div><h1>Портал ОРЛС</h1><p class="muted">Закрытая система управления личным составом</p><p><button class="btn2" id="lt">Вход</button> <button class="btn2" id="rt">Регистрация</button></p><form id="lf"><label>Никнейм</label><input class="field" name="nickname" required><label>Пароль</label><input class="field" name="password" type="password" required><button class="btn">Войти</button></form><form id="rf" class="hidden"><label>Никнейм</label><input class="field" name="nickname" minlength="3" required><label>Пароль (от 8 символов)</label><input class="field" name="password" type="password" minlength="8" required><label>Маска в игре</label><input class="field" name="game_mask" required><label>Запрашиваемая должность</label><select class="field" name="requested_role"><option>Стажёр</option><option>Инструктор</option><option>Старший инструктор</option></select><button class="btn">Подать заявку</button></form><p class="muted">Доступ откроется только после одобрения руководства.</p></section>';
 document.getElementById("lt").onclick=function(){document.getElementById("lf").classList.remove("hidden");document.getElementById("rf").classList.add("hidden")};document.getElementById("rt").onclick=function(){document.getElementById("rf").classList.remove("hidden");document.getElementById("lf").classList.add("hidden")};
 document.getElementById("lf").onsubmit=async function(e){e.preventDefault();try{await api("/api/login",{method:"POST",body:new FormData(e.target)});location.reload()}catch(x){toast(x.message)}};
 document.getElementById("rf").onsubmit=async function(e){e.preventDefault();try{await api("/api/register",{method:"POST",body:new FormData(e.target)});location.reload()}catch(x){toast(x.message)}}}
