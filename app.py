@@ -263,9 +263,9 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
    if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
    else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
   c.commit()
- const totalTasks=sections.reduce((n,x)=>n+x.count,0),totalPhotos=sections.reduce((n,x)=>n+x.count*x.screenshots,0)
- audit(u["nickname"],u["nickname"],"Отправлена полная стажировка",totalTasks+" заданий · "+totalPhotos+" скриншотов")
- vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+totalTasks+"\\nСкриншотов: "+totalPhotos)
+ total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
+ audit(u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
+ vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote_legacy(uid:int,req:Request):
