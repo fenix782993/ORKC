@@ -390,8 +390,8 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 @supports (backdrop-filter:blur(1px)){
  .panel,.card,.question,.profile-card,.reference-stat,.quick-card,.person-card,
  .request-panel,.org-group,.announcement-row,.calendar-card{
-  backdrop-filter:blur(14px) saturate(125%);
-  -webkit-backdrop-filter:blur(14px) saturate(125%);
+  backdrop-filter:blur(10px) saturate(115%);
+  -webkit-backdrop-filter:blur(10px) saturate(115%);
  }
 }
 .panel,.card,.reference-stat,.quick-card,.person-card,.request-panel,.calendar-card{
@@ -466,3 +466,16 @@ button:active,.btn:active,.red-btn:active,.ghost-btn:active,.small-btn:active{
 :where(button,a,input,select,textarea):focus-visible{outline:2px solid rgba(115,195,255,.9);outline-offset:3px}
 button:disabled{opacity:.58;cursor:not-allowed}
 @media(max-width:600px){.avatar-upload{align-items:stretch;flex-direction:column}.avatar-upload button{margin-left:0;width:100%}}
+
+@media(max-width:760px){
+ .panel,.card,.question,.profile-card,.reference-stat,.quick-card,.person-card,.request-panel,.org-group,.announcement-row,.calendar-card{
+  backdrop-filter:blur(6px) saturate(108%);
+  -webkit-backdrop-filter:blur(6px) saturate(108%);
+ }
+}
+@media(prefers-reduced-transparency:reduce){
+ .panel,.card,.question,.profile-card,.reference-stat,.quick-card,.person-card,.request-panel,.org-group,.announcement-row,.calendar-card{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+ }
+}
