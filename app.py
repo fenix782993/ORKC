@@ -186,7 +186,8 @@ def decide(aid,decision,actor):
  with connect() as c:
   a=c.execute("SELECT a.*,u.id uid,u.nickname,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?",(aid,)).fetchone()
   if not a or a["status"]!="pending":raise HTTPException(404,"Заявка уже обработана.")
-  c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",now(),actor,aid))
+  changed=c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=? AND status='pending'",("approved" if decision=="approve" else "rejected",now(),actor,aid))
+  if changed.rowcount!=1:raise HTTPException(409,"Заявка уже обработана другим руководителем.")
   c.execute("UPDATE users SET status=?,role=? WHERE id=?",("approved" if decision=="approve" else "rejected",a["requested_role"] if decision=="approve" else "Стажёр",a["uid"]));c.commit()
  audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
  vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка ОРЛС: "+a["nickname"]+" · "+actor)
@@ -242,7 +243,8 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
 def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
  with connect() as c:u=c.execute("SELECT * FROM users WHERE nickname=?",(nickname.strip(),)).fetchone()
  if not u or not password_ok(password,u["password"]):raise HTTPException(401,"Неверный ник или пароль.")
- req.session["uid"]=u["id"];return {"ok":True}
+ if u["status"] not in ("approved","pending"):raise HTTPException(403,"Доступ к аккаунту закрыт. Обратитесь к руководству ОРЛС.")
+ req.session.clear();req.session["uid"]=u["id"];return {"ok":True}
 @app.post("/api/logout")
 def logout(req:Request):req.session.clear();return {"ok":True}
 @app.get("/api/session")
