@@ -82,17 +82,10 @@ async def main():
         duplicate = await submit_bundle(trainee, sections)
         assert duplicate.status_code == 409, duplicate.text
 
-        # Each criterion is reviewed as a whole; a failed criterion removes the trainee account.
-        first = sections[0]
-        approved = await owner.post(
-            f"/api/internship/section/{trainee_id}/{quote(first['name'], safe='')}/approve",
-            data={"note": ""},
-        )
-        assert approved.status_code == 200, approved.text
-        second = sections[1]
+        # One final rejection after viewing the complete submitted bundle closes the account.
         rejected = await owner.post(
-            f"/api/internship/section/{trainee_id}/{quote(second['name'], safe='')}/reject",
-            data={"note": "Не пройден базовый критерий."},
+            f"/api/internship/bundle/{trainee_id}/reject",
+            data={"note": "Не пройдены требования стажировки."},
         )
         assert rejected.status_code == 200, rejected.text
         with app.connect() as db:
@@ -104,7 +97,7 @@ async def main():
             ).fetchone()
             assert pending["n"] == 0
 
-    # A fully approved bundle can be promoted to instructor.
+    # One final approval marks all tasks approved and promotes to instructor.
     second_id = create_trainee("WizardPromoteTrainee")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as trainee, \
                httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as owner:
@@ -112,17 +105,13 @@ async def main():
         await login(owner, "Fenix_Rudcov", "Owner-test-password-123!")
         sent = await submit_bundle(trainee, sections)
         assert sent.status_code == 200, sent.text
-        for section in sections:
-            decision = await owner.post(
-                f"/api/internship/section/{second_id}/{quote(section['name'], safe='')}/approve",
-                data={"note": ""},
-            )
-            assert decision.status_code == 200, decision.text
         promoted = await owner.post(f"/api/internship/bundle/{second_id}/approve")
         assert promoted.status_code == 200, promoted.text
         with app.connect() as db:
             user = db.execute("SELECT role FROM users WHERE id=?", (second_id,)).fetchone()
+            statuses = db.execute("SELECT DISTINCT status FROM internship_tasks WHERE user_id=?", (second_id,)).fetchall()
             assert user["role"] == "Инструктор"
+            assert {x["status"] for x in statuses} == {"approved"}
 
     # Only the owner can clear either journal.
     with app.connect() as db:
