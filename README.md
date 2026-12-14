@@ -92,3 +92,11 @@ uvicorn app:app --host 0.0.0.0 --port $PORT
 ## Проверки
 
 GitHub Actions проверяет синтаксис Python и JavaScript, установку зависимостей, импорт приложения, наличие критических маршрутов и smoke-тесты проверки изображений и прогресса стажировки.
+
+
+## Security, audit and database backups
+
+- API traffic is rate-limited per application client: general API requests are capped at 180/minute, login at 8/5 minutes, registration at 4/15 minutes, and VK callbacks at 60/minute. These process-local limits are an application safeguard, not a network-layer DDoS/WAF replacement; use a CDN/WAF such as Cloudflare for volumetric attacks and multi-instance shared limits.
+- PostgreSQL connections use a bounded psycopg pool (1–10 connections) instead of opening a fresh TCP connection for every request.
+- Management users can inspect the latest 200 audit events in **История действий**. The owner can download a compressed full database export from that page; binary media is included as base64.
+- The export endpoint is a manual recovery copy, not an automatic off-site backup schedule. Configure the PostgreSQL provider's managed backups/PITR and an independent encrypted object-storage destination before claiming automated backups. Do not store personnel backups in a public GitHub repository or on Render's ephemeral filesystem.

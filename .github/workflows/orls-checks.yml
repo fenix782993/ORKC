@@ -1,0 +1,62 @@
+name: ORLS quality checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt httpx==0.28.1
+      - name: Compile Python
+        run: python -m compileall -q app.py
+      - name: Check frontend JavaScript
+        run: node --check static/app.js
+      - name: Import app and check health
+        run: |
+          python - <<'PY'
+          import app
+          result = app.health()
+          assert result["ok"] is True
+          assert any(getattr(route, "path", "") == "/api/admin/activity" for route in app.app.routes)
+          assert any(getattr(route, "path", "") == "/api/admin/backup" for route in app.app.routes)
+          print("ORLS import and route smoke checks OK")
+          PY
+      - name: Test API rate limiting
+        run: |
+          python - <<'PY'
+          import asyncio
+          import httpx
+          import app
+
+          async def main():
+              transport = httpx.ASGITransport(app=app.app)
+              async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                  statuses = []
+                  for _ in range(181):
+                      response = await client.get("/api/session")
+                      statuses.append(response.status_code)
+                  assert statuses[:180] == [200] * 180, statuses[:5]
+                  assert statuses[-1] == 429, statuses[-1]
+              print("ORLS rate-limit smoke test OK")
+
+          asyncio.run(main())
+          PY

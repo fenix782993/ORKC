@@ -479,3 +479,27 @@ button:disabled{opacity:.58;cursor:not-allowed}
   -webkit-backdrop-filter:none!important;
  }
 }
+
+
+/* ORLS 2.0 — consistent activity and compact mobile layouts */
+.request-row{min-width:0;flex-wrap:wrap}
+.request-row>div{min-width:0;overflow-wrap:anywhere}
+.request-row time,.request-row>small{color:#91a9c5;font-size:10px;white-space:normal;text-align:right}
+#managerOverview .reference-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+#managerOverview .reference-stat{min-width:0;min-height:82px;cursor:default}
+#managerOverview .reference-stat b{font-size:clamp(18px,2vw,25px)}
+#managerOverview .reference-stat small{font-size:9px;letter-spacing:.1em}
+@media(max-width:760px){
+ #managerOverview .reference-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #managerOverview .request-row{align-items:flex-start;gap:8px}
+ #managerOverview .request-row>small{width:100%;text-align:left}
+ .request-row time{width:100%;text-align:left}
+ .section-head{align-items:flex-start;flex-wrap:wrap}
+ .section-head .actions{width:100%;display:flex;flex-wrap:wrap}
+ .section-head .actions>*{flex:1 1 160px}
+}
+@media(max-width:420px){
+ #managerOverview .reference-stats{grid-template-columns:1fr}
+ .panel.pad{padding:14px}
+ .request-row{padding:12px 0}
+}

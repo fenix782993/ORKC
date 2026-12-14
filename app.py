@@ -1,12 +1,13 @@
-import os,sqlite3,hashlib,secrets,hmac,json,logging
+import os,sqlite3,hashlib,secrets,hmac,json,logging,base64,zlib
 from pathlib import Path
 from datetime import datetime,timezone
 import requests
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 from psycopg.errors import UniqueViolation
 from fastapi import FastAPI,Request,Form,UploadFile,File,HTTPException
-from fastapi.responses import HTMLResponse, FileResponse, Response
+from fastapi.responses import HTMLResponse, FileResponse, Response, StreamingResponse
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
@@ -14,6 +15,7 @@ logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
 ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(ROOT/"data"/"uploads")))
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
+PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,timeout=8,kwargs={"row_factory":dict_row,"prepare_threshold":None}) if DATABASE_URL else None
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
 DEFAULT_TASK_SECTIONS=[{"name":"Экзамены","title":"Провести базовый экзамен","count":5,"screenshots":2},{"name":"Лекции","title":"Провести лекцию для рядового состава","count":3,"screenshots":2},{"name":"Практики задержания","title":"Провести практику задержания","count":2,"screenshots":2}]
 def program_config():
@@ -35,7 +37,7 @@ def program_config():
 TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIRM=os.getenv("VK_CONFIRMATION_CODE",""); VK_SECRET=os.getenv("VK_SECRET","")
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 
-DEFAULT_HANDBOOK = "{\"Базовый экзамен\":\"Рекомендуемые вопросы для сдачи базового экзамена.\\n\\nПравила принятия Б/Э для ОРЛС:\\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т. д.\\n2. На полный и чёткий ответ даётся 1 минута. Ответ дольше минуты засчитывается как ошибка.\\n3. Если рядовой покидает область — Б/Э не сдан.\\n4. Обязательно задать все вопросы ниже.\\n5. БЭ проводится не менее 7 минут.\\n\\nВОПРОСЫ И ОТВЕТЫ\\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\\n3. Если при личном досмотре найдено 4 грамма мятной пудры, к какой мере ответственности привлечёте? Ответ: 15.1 КоАП РФ.\\n4. Если гражданин публично клевещет на другого гражданина, какая мера ответственности предусмотрена и кто может привлечь? Ответ: 14.2 КоАП; третье лицо (другой сотрудник правоохранительного органа) или суд.\\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность предусмотрена? Ответ: 43 УК.\\n6. Может ли сотрудник полиции задержать человека, подозреваемого в преступлении, и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\\n7. Если человек некультурно выражается в общественном месте, какая ответственность? Ответ: при грубом нарушении общественного порядка — 17 УК; при негрубом — 17.1 КоАП.\\n8. Если человек зайдёт на территорию служебной парковки УМВД, каковы ваши действия?\\n9. Если сотрудник уснёт в строю, по истечении какого времени он привлекается к дисциплинарной ответственности и по какой статье ВУ? Ответ: не менее 3 минут, 3.9 ВУ.\\n10. Если сотрудник полиции выпрашивает повышение или одобрение рапорта, будет ли ответственность и по какой статье ВУ? Ответ: да, 3.17 ВУ.\\n11. Если задержанный ведёт себя неадекватно, на каком основании наденете на него мешок? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\\n13. Если при личном досмотре найден пистолет TT, каковы дальнейшие действия? Ответ: задержать по причине 19 УК.\\n14. Что будет, если припарковать личное авто, не внесённое в реестр служебного транспорта, на АП УМВД, и по какой статье ВУ? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\\n15. Какая мера ответственности за слежку за военнослужащими УФСБ и по какой статье ФП? Ответ: выговор за 29 ФП.\\n16. При нарушении субординации какая мера ответственности и по какой статье ВУ или ФП? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\\n17. Если задержанный спросит о конституционных правах, что вы ему назовёте?\\n18. Если человек носит оружие в открытом виде, к какой ответственности привлекается? Ответ: 17.6 КоАП.\\n19. На каком основании проводится личный досмотр задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\",\"Система повышения\":\"СИСТЕМА ПОВЫШЕНИЯ ДЛЯ СОТРУДНИКОВ ОРЛС\\n\\nСтажёр → Инструктор:\\n• Провести 5 БЭ.\\n• Провести 3 лекции рядовому составу.\\n• Провести 2 практики задержания.\\n\\nПрапорщик → Младший лейтенант:\\n• Принять 3 БЭ.\\n• Провести 5 лекций рядовому составу.\\n• Провести 5 лекций составу ОБ ППСП.\\n• Провести 2 тренировки составу ОБ ППСП.\\n• Принять 3 практики задержания.\\n\\nМладший лейтенант → Лейтенант:\\n• Принять 5 БЭ.\\n• Провести 8 лекций рядовому составу.\\n• Провести 7 лекций составу ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики задержания.\\n\\nЛейтенант → Старший лейтенант:\\n• Принять 7 БЭ.\\n• Провести 11 лекций рядовому составу.\\n• Провести 9 лекций составу ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик задержания.\\n\\nСтарший лейтенант → Капитан:\\n• Принять 10 БЭ.\\n• Провести 14 лекций рядовому составу.\\n• Провести 12 лекций составу ОБ ППСП.\\n• Провести 8 тренировок составу ОБ ППСП.\\n• Принять 7 практик задержания.\\n\\nКапитан → Майор:\\n• 150 фиксаций общей работы.\\n\\nМайор → Подполковник:\\n• 250 фиксаций общей работы.\",\"Снятие внутреннего выговора\":\"КРИТЕРИИ СНЯТИЯ ВНУТРЕННЕГО ВЫГОВОРА\\n\\nОбщие правила:\\n• На снятие выговора даётся 5 суток.\\n• Если выговор не снят в срок, сотрудник исключается из отдела.\\n• Сотрудник подаёт заявку на сайте: указывает звание, пояснение и прикладывает скриншоты. Решение принимает начальник или заместитель.\\n\\nИнструкторы и стажёры:\\n• Провести 5 БЭ.\\n• Прочитать 7 лекций рядовому составу.\\n• Прочитать 7 лекций ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик у рядовых.\\n\\nСтаршие инструкторы:\\n• Провести 4 БЭ.\\n• Прочитать 6 лекций рядовому составу.\\n• Прочитать 6 лекций ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики у рядовых.\\n• Проверить 15 рапортов.\\n\\nЗаместители начальника:\\n• Проверить 15 рапортов.\\n• Провести 3 тренировки личному составу ОРЛС.\\n• Провести 3 лекции личному составу ОРЛС.\\n• Провести 3 набора в ОРЛС.\",\"Лекции\":\"РАЗДЕЛ ЛЕКЦИЙ\\n\\nФайл с полными текстами лекций в текущем наборе файлов не обнаружен. Пока раздел создан отдельно, чтобы начальник или заместитель могли добавить и сохранить материалы. Пришлите файл с лекциями — я перенесу сюда полный текст, разбив его на отдельные занятия.\"}"
+DEFAULT_HANDBOOK = "{\"Базовый экзамен\":\"Рекомендуемые вопросы для сдачи базового экзамена.\n\nПравила принятия Б/Э для ОРЛС:\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т. д.\n2. На полный и чёткий ответ даётся 1 минута. Ответ дольше минуты засчитывается как ошибка.\n3. Если рядовой покидает область — Б/Э не сдан.\n4. Обязательно задать все вопросы ниже.\n5. БЭ проводится не менее 7 минут.\n\nВОПРОСЫ И ОТВЕТЫ\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\n3. Если при личном досмотре найдено 4 грамма мятной пудры, к какой мере ответственности привлечёте? Ответ: 15.1 КоАП РФ.\n4. Если гражданин публично клевещет на другого гражданина, какая мера ответственности предусмотрена и кто может привлечь? Ответ: 14.2 КоАП; третье лицо (другой сотрудник правоохранительного органа) или суд.\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность предусмотрена? Ответ: 43 УК.\n6. Может ли сотрудник полиции задержать человека, подозреваемого в преступлении, и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\n7. Если человек некультурно выражается в общественном месте, какая ответственность? Ответ: при грубом нарушении общественного порядка — 17 УК; при негрубом — 17.1 КоАП.\n8. Если человек зайдёт на территорию служебной парковки УМВД, каковы ваши действия?\n9. Если сотрудник уснёт в строю, по истечении какого времени он привлекается к дисциплинарной ответственности и по какой статье ВУ? Ответ: не менее 3 минут, 3.9 ВУ.\n10. Если сотрудник полиции выпрашивает повышение или одобрение рапорта, будет ли ответственность и по какой статье ВУ? Ответ: да, 3.17 ВУ.\n11. Если задержанный ведёт себя неадекватно, на каком основании наденете на него мешок? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\n13. Если при личном досмотре найден пистолет TT, каковы дальнейшие действия? Ответ: задержать по причине 19 УК.\n14. Что будет, если припарковать личное авто, не внесённое в реестр служебного транспорта, на АП УМВД, и по какой статье ВУ? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\n15. Какая мера ответственности за слежку за военнослужащими УФСБ и по какой статье ФП? Ответ: выговор за 29 ФП.\n16. При нарушении субординации какая мера ответственности и по какой статье ВУ или ФП? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\n17. Если задержанный спросит о конституционных правах, что вы ему назовёте?\n18. Если человек носит оружие в открытом виде, к какой ответственности привлекается? Ответ: 17.6 КоАП.\n19. На каком основании проводится личный досмотр задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\",\"Система повышения\":\"СИСТЕМА ПОВЫШЕНИЯ ДЛЯ СОТРУДНИКОВ ОРЛС\n\nСтажёр → Инструктор:\n• Провести 5 БЭ.\n• Провести 3 лекции рядовому составу.\n• Провести 2 практики задержания.\n\nПрапорщик → Младший лейтенант:\n• Принять 3 БЭ.\n• Провести 5 лекций рядовому составу.\n• Провести 5 лекций составу ОБ ППСП.\n• Провести 2 тренировки составу ОБ ППСП.\n• Принять 3 практики задержания.\n\nМладший лейтенант → Лейтенант:\n• Принять 5 БЭ.\n• Провести 8 лекций рядовому составу.\n• Провести 7 лекций составу ОБ ППСП.\n• Провести 4 тренировки составу ОБ ППСП.\n• Принять 4 практики задержания.\n\nЛейтенант → Старший лейтенант:\n• Принять 7 БЭ.\n• Провести 11 лекций рядовому составу.\n• Провести 9 лекций составу ОБ ППСП.\n• Провести 6 тренировок составу ОБ ППСП.\n• Принять 5 практик задержания.\n\nСтарший лейтенант → Капитан:\n• Принять 10 БЭ.\n• Провести 14 лекций рядовому составу.\n• Провести 12 лекций составу ОБ ППСП.\n• Провести 8 тренировок составу ОБ ППСП.\n• Принять 7 практик задержания.\n\nКапитан → Майор:\n• 150 фиксаций общей работы.\n\nМайор → Подполковник:\n• 250 фиксаций общей работы.\",\"Снятие внутреннего выговора\":\"КРИТЕРИИ СНЯТИЯ ВНУТРЕННЕГО ВЫГОВОРА\n\nОбщие правила:\n• На снятие выговора даётся 5 суток.\n• Если выговор не снят в срок, сотрудник исключается из отдела.\n• Сотрудник подаёт заявку на сайте: указывает звание, пояснение и прикладывает скриншоты. Решение принимает начальник или заместитель.\n\nИнструкторы и стажёры:\n• Провести 5 БЭ.\n• Прочитать 7 лекций рядовому составу.\n• Прочитать 7 лекций ОБ ППСП.\n• Провести 6 тренировок составу ОБ ППСП.\n• Принять 5 практик у рядовых.\n\nСтаршие инструкторы:\n• Провести 4 БЭ.\n• Прочитать 6 лекций рядовому составу.\n• Прочитать 6 лекций ОБ ППСП.\n• Провести 4 тренировки составу ОБ ППСП.\n• Принять 4 практики у рядовых.\n• Проверить 15 рапортов.\n\nЗаместители начальника:\n• Проверить 15 рапортов.\n• Провести 3 тренировки личному составу ОРЛС.\n• Провести 3 лекции личному составу ОРЛС.\n• Провести 3 набора в ОРЛС.\",\"Лекции\":\"РАЗДЕЛ ЛЕКЦИЙ\n\nФайл с полными текстами лекций в текущем наборе файлов не обнаружен. Пока раздел создан отдельно, чтобы начальник или заместитель могли добавить и сохранить материалы. Пришлите файл с лекциями — я перенесу сюда полный текст, разбив его на отдельные занятия.\"}"
 SESSION_SECRET=os.getenv("SESSION_SECRET","").strip()
 IS_PRODUCTION=bool(os.getenv("RENDER")) or os.getenv("ENVIRONMENT","").strip().lower() in ("production","prod")
 if IS_PRODUCTION and (len(SESSION_SECRET)<32 or SESSION_SECRET.lower().startswith(("replace-with","change-me","your-secret"))):
@@ -55,6 +57,28 @@ async def security_headers(req:Request,call_next):
  response.headers.setdefault("X-Robots-Tag","noindex, nofollow, noarchive")
  if req.url.path.startswith("/api/"):response.headers.setdefault("Cache-Control","no-store")
  return response
+RATE_STATE={}
+RATE_LIMITS={"/api/login":(8,300),"/api/register":(4,900),"/vk/callback":(60,60)}
+@app.middleware("http")
+async def rate_limit_requests(req:Request,call_next):
+ path=req.url.path
+ if path.startswith("/api/") or path=="/vk/callback":
+  ip=req.client.host if req.client else "unknown"
+  checks=[("api",180,60)]
+  if path in RATE_LIMITS:
+   limit,window=RATE_LIMITS[path];checks.append((path,limit,window))
+  stamp=__import__("time").monotonic()
+  for bucket,limit,window in checks:
+   key=(ip,bucket);events=RATE_STATE.setdefault(key,[])
+   while events and stamp-events[0]>=window:events.pop(0)
+   if len(events)>=limit:
+    retry=max(1,int(window-(stamp-events[0])))
+    return Response(content='{"detail":"Слишком много запросов. Подождите и попробуйте снова."}',status_code=429,media_type="application/json",headers={"Retry-After":str(retry)})
+   events.append(stamp)
+  if len(RATE_STATE)>10000:
+   for key,events in list(RATE_STATE.items()):
+    if not events or stamp-events[-1]>900:RATE_STATE.pop(key,None)
+ return await call_next(req)
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
@@ -71,7 +95,7 @@ class PgCompat:
   try:
    if typ is None:self.conn.commit()
    else:self.conn.rollback()
-  finally:self.conn.close()
+  finally:PG_POOL.putconn(self.conn)
 class SQLiteConnection(sqlite3.Connection):
  def __exit__(self,exc_type,exc_value,traceback):
   try:
@@ -79,7 +103,7 @@ class SQLiteConnection(sqlite3.Connection):
   finally:
    self.close()
 def connect():
- if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=None))
+ if DATABASE_URL:return PgCompat(PG_POOL.getconn(timeout=8))
  Path(DB).parent.mkdir(parents=True,exist_ok=True)
  c=sqlite3.connect(DB,timeout=20,factory=SQLiteConnection)
  c.row_factory=sqlite3.Row
@@ -125,6 +149,7 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
    CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_audit_actor_created ON audit(actor,created);
    CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
    CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    ALTER TABLE users ADD COLUMN IF NOT EXISTS join_date TEXT;
@@ -146,6 +171,7 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
    CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_audit_actor_created ON audit(actor,created);
    CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
    CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    """)
@@ -247,13 +273,15 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
    c.commit()
   except (sqlite3.IntegrityError,UniqueViolation):raise HTTPException(409,"Такой ник уже зарегистрирован.")
  req.session.clear();req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
- vk_send("Новая заявка ОРЛС\\nНик: "+nickname+"\\nМаска: "+game_mask+"\\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
+ vk_send("Новая заявка ОРЛС\nНик: "+nickname+"\nМаска: "+game_mask+"\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
 @app.post("/api/login")
 def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
  with connect() as c:u=c.execute("SELECT * FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname.strip(),)).fetchone()
  if not u or not password_ok(password,u["password"]):raise HTTPException(401,"Неверный ник или пароль.")
  if u["status"] not in ("approved","pending"):raise HTTPException(403,"Доступ к аккаунту закрыт. Обратитесь к руководству ОРЛС.")
- req.session.clear();req.session["uid"]=u["id"];return {"ok":True}
+ req.session.clear();req.session["uid"]=u["id"]
+ audit(u["nickname"],u["nickname"],"Вход в систему")
+ return {"ok":True}
 @app.post("/api/logout")
 def logout(req:Request):req.session.clear();return {"ok":True}
 @app.get("/api/session")
@@ -351,7 +379,7 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  await run_in_threadpool(persist_batch)
  total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
  await run_in_threadpool(audit,u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
- await run_in_threadpool(vk_send,"Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
+ await run_in_threadpool(vk_send,"Полная стажировка отправлена на проверку\nСотрудник: "+u["nickname"]+"\nЗаданий: "+str(total_tasks)+"\nСкриншотов: "+str(total_photos))
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote_legacy(uid:int,req:Request):
@@ -386,10 +414,10 @@ def internship_bundle_decision(uid:int,decision:str,req:Request):
   c.commit()
  if decision=="approve":
   audit(actor["nickname"],target["nickname"],"Стажировка одобрена","Все разделы просмотрены; назначен инструктором")
-  vk_send("Стажировка одобрена\\nСотрудник: "+target["nickname"]+"\\nНовая должность: Инструктор\\nРешение: "+actor["nickname"])
+  vk_send("Стажировка одобрена\nСотрудник: "+target["nickname"]+"\nНовая должность: Инструктор\nРешение: "+actor["nickname"])
  else:
   audit(actor["nickname"],target["nickname"],"Стажировка отклонена","Аккаунт удалён по решению руководства")
-  vk_send("Стажировка отклонена; аккаунт удалён\\nСотрудник: "+target["nickname"]+"\\nРешение: "+actor["nickname"])
+  vk_send("Стажировка отклонена; аккаунт удалён\nСотрудник: "+target["nickname"]+"\nРешение: "+actor["nickname"])
  return {"ok":True,"decision":decision}
 @app.post("/api/internship/{task_id}/{decision}")
 def internship_review_legacy(task_id:int,decision:str,req:Request,note:str=Form("")):
@@ -490,6 +518,7 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
    return rid
  rid=await run_in_threadpool(persist_reprimand)
  await run_in_threadpool(audit,u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
+ await run_in_threadpool(vk_send,"Новая заявка на снятие выговора\nСотрудник: "+u["nickname"]+"\nЗаявка №"+str(rid))
  return {"ok":True}
 @app.post("/api/reprimands/{rid}/{decision}")
 def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
@@ -504,6 +533,7 @@ def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
   if changed.rowcount!=1:raise HTTPException(409,"Заявка уже рассмотрена другим руководителем.")
   c.commit()
  audit(u["nickname"],r["nickname"],"Внутренний выговор снят" if decision=="approve" else "Отказано в снятии выговора","Заявка №"+str(rid))
+ vk_send(("Внутренний выговор снят" if decision=="approve" else "Заявка на снятие выговора отклонена")+"\nСотрудник: "+r["nickname"]+"\nРешение: "+u["nickname"]+("\nПричина: "+note.strip() if decision=="reject" else ""))
  return {"ok":True}
 
 @app.get("/api/admin")
@@ -515,6 +545,42 @@ def admin(req:Request):
   apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC LIMIT 200")]
   logs=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")]
  return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u),"users_limited":len(users)>=500,"apps_limited":len(apps)>=200}
+@app.get("/api/admin/activity")
+def admin_activity(req:Request):
+ u=require_user(req)
+ if not manager(u):raise HTTPException(403,"Недостаточно прав.")
+ with connect() as c:
+  rows=[dict(x) for x in c.execute("SELECT id,actor,target,action,details,created FROM audit ORDER BY id DESC LIMIT 200")]
+ return {"items":rows,"count":len(rows)}
+@app.get("/api/admin/backup")
+def admin_backup(req:Request):
+ u=require_user(req)
+ if not is_owner(u):raise HTTPException(403,"Резервную копию может выгрузить только владелец системы.")
+ tables=("users","applications","audit","internship_tasks","media","handbook","program_config","reprimand_requests")
+ stamp=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+ def stream_backup():
+  compressor=zlib.compressobj(6,zlib.DEFLATED,31)
+  def pack(value):return compressor.compress(value.encode("utf-8"))
+  yield pack('{"format":"orls-backup-v1","created_at":'+json.dumps(now())+',"tables":{')
+  with connect() as c:
+   for table_index,table in enumerate(tables):
+    if table_index:yield pack(",")
+    yield pack(json.dumps(table)+":[")
+    cursor=c.execute("SELECT * FROM "+table)
+    first=True
+    while True:
+     rows=cursor.fetchmany(200)
+     if not rows:break
+     for raw in rows:
+      row=dict(raw)
+      for key,value in list(row.items()):
+       if isinstance(value,(bytes,bytearray,memoryview)):row[key]={"__binary_base64__":base64.b64encode(bytes(value)).decode("ascii")}
+      if not first:yield pack(",")
+      first=False
+      yield pack(json.dumps(row,ensure_ascii=False,separators=(",",":"),default=str))
+    yield pack("]")
+  yield compressor.flush()
+ return StreamingResponse(stream_backup(),media_type="application/gzip",headers={"Content-Disposition":"attachment; filename=orls-backup-"+stamp+".json.gz","Cache-Control":"no-store"})
 @app.post("/api/admin/app/{aid}/{action}")
 def app_action(aid:int,action:str,req:Request):
  u=require_user(req)
