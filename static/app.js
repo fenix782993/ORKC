@@ -9,8 +9,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=s=>{if(!s)return '—';try{return new Date(s).toLocaleDateString('ru-RU')}catch{return s}};
 const time=s=>{if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU')}catch{return s}};
 function toast(s){let n=$('#toast');if(!n){n=document.createElement('div');n.id='toast';document.body.append(n)}n.textContent=s;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3200)}
-const apiCache=new Map(),apiPending=new Map();
-const API_CACHE_TTL=45000,API_TIMEOUT_MS=15000;
+const apiCache=new Map(),apiPending=new Map(),apiEpoch=new Map();
+const API_CACHE_TTL=45000,API_TIMEOUT_MS=15000,API_UPLOAD_TIMEOUT_MS=90000;
 const API_CACHE_KEYS={
  '/api/session':['/api/session'],
  '/api/roster':['/api/roster','/api/admin'],
@@ -24,23 +24,30 @@ function invalidateApi(url){
  const keys=API_CACHE_KEYS[url]||[];
  for(const key of keys)apiCache.delete(key);
 }
+function invalidateKeys(keys){
+ for(const key of keys){
+  apiCache.delete(key);
+  apiEpoch.set(key,(apiEpoch.get(key)||0)+1);
+  apiPending.delete(key);
+ }
+}
 function invalidateAfterMutation(url){
  const rules=[
-  [/^\/api\/(?:login|logout|register|avatar)(?:\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
-  [/^\/api\/(?:admin|internship)(?:\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
-  [/^\/api\/reprimands(?:\/|$)/,['/api/reprimands']],
-  [/^\/api\/handbook(?:\/|$)/,['/api/handbook']],
-  [/^\/api\/program(?:\/|$)/,['/api/program','/api/internship']]
+  [/^\\/api\\/(?:login|logout|register|avatar)(?:\\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
+  [/^\\/api\\/(?:admin|internship)(?:\\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
+  [/^\\/api\\/reprimands(?:\\/|$)/,['/api/reprimands']],
+  [/^\\/api\\/handbook(?:\\/|$)/,['/api/handbook']],
+  [/^\\/api\\/program(?:\\/|$)/,['/api/program','/api/internship']]
  ];
  for(const [pattern,keys] of rules){
-  if(pattern.test(url)){keys.forEach(key=>apiCache.delete(key));return}
+  if(pattern.test(url)){invalidateKeys(keys);return}
  }
- apiCache.delete(url);
+ invalidateKeys([url]);
 }
 async function requestJson(url,opts={}){
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
- try{
+ const upload=typeof FormData!=='undefined'&&opts.body instanceof FormData;
+ const timeout=setTimeout(()=>controller.abort(),upload?API_UPLOAD_TIMEOUT_MS:API_TIMEOUT_MS); try{
   const response=await fetch(url,{...opts,signal:controller.signal});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(data.detail||'Ошибка запроса ('+response.status+')');
@@ -64,10 +71,12 @@ async function api(url,opts={}){
 }
 function refreshApi(url){
  if(apiPending.has(url))return apiPending.get(url);
- const task=requestJson(url,{cache:'no-store'}).then(data=>{
-  apiCache.set(url,{time:Date.now(),data});
+ const version=apiEpoch.get(url)||0;
+ let task;
+ task=requestJson(url,{cache:'no-store'}).then(data=>{
+  if((apiEpoch.get(url)||0)===version)apiCache.set(url,{time:Date.now(),data});
   return data;
- }).finally(()=>apiPending.delete(url));
+ }).finally(()=>{if(apiPending.get(url)===task)apiPending.delete(url)});
  apiPending.set(url,task);
  return task;
 }
