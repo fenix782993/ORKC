@@ -353,6 +353,57 @@ def internship(req:Request):
   trainee["eligible"]=len(statuses.keys() & expected)==len(expected) and all(statuses.get(key)=="approved" for key in expected)
  return {"required":required,"tasks":tasks,"progress":p,"config":cfg,"review_queue":queue,"can_review":reviewer,"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees,"review_queue_limited":len(queue)>=300}
 
+@app.post("/api/internship/submit-bundle")
+async def internship_submit_bundle(req:Request,manifest:str=Form(...),photos:list[UploadFile]=File(...)):
+ u=require_user(req)
+ if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку могут только стажёры.")
+ sections=program_config()["sections"]
+ try:submitted_manifest=json.loads(manifest)
+ except Exception:raise HTTPException(400,"Не удалось прочитать список разделов.")
+ expected_manifest=[{"name":x["name"],"count":x["count"],"screenshots":x["screenshots"],"title":x["title"]} for x in sections]
+ if submitted_manifest!=expected_manifest:raise HTTPException(409,"Программа стажировки изменилась. Обновите страницу и заполните её заново.")
+ expected_count=sum(x["count"]*x["screenshots"] for x in sections)
+ if len(photos)!=expected_count:raise HTTPException(400,f"Для полного комплекта нужно ровно {expected_count} фотографий. Сейчас выбрано {len(photos)}.")
+ with connect() as c:
+  old=[dict(x) for x in c.execute("SELECT category,task_no,status FROM internship_tasks WHERE user_id=?",(u["id"],))]
+  if any(x["status"] in ("pending","approved") for x in old):
+   raise HTTPException(409,"Комплект уже отправлен или часть заданий зачтена. Обновите страницу и проверьте статус.")
+ media_records=[];batch=[];file_index=0;total_bytes=0;submitted=now()
+ for section in sections:
+  for task_no in range(1,section["count"]+1):
+   paths=[]
+   for _ in range(section["screenshots"]):
+    photo=photos[file_index];file_index+=1
+    ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
+    data=await photo.read(8*1024*1024+1)
+    total_bytes+=len(data)
+    if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):
+     raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
+    if total_bytes>160*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 160 МБ.")
+    name=secrets.token_hex(20)+ext
+    if DATABASE_URL:media_records.append((name,photo.content_type,data,submitted))
+    else:await run_in_threadpool((UPLOADS/name).write_bytes,data)
+    paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
+   batch.append((section["name"],task_no,section["title"],json.dumps(paths,ensure_ascii=False)))
+ def persist_bundle():
+  with connect() as c:
+   old=[dict(x) for x in c.execute("SELECT category,task_no,status,id FROM internship_tasks WHERE user_id=?",(u["id"],))]
+   if any(x["status"] in ("pending","approved") for x in old):
+    raise HTTPException(409,"Комплект уже отправлен или часть заданий зачтена.")
+   if DATABASE_URL:
+    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+   for category,task_no,title,paths_json in batch:
+    previous=next((x for x in old if x["category"]==category and int(x["task_no"])==task_no),None)
+    if previous:
+     c.execute("UPDATE internship_tasks SET title=?,photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(title,paths_json,submitted,previous["id"]))
+    else:
+     c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,task_no,title,paths_json,submitted))
+   c.commit()
+ await run_in_threadpool(persist_bundle)
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Отправлен полный комплект стажировки",str(len(sections))+" разделов · "+str(len(batch))+" заданий · "+str(len(photos))+" фотографий")
+ await run_in_threadpool(vk_send,"Полный комплект стажировки отправлен на проверку\\nСотрудник: "+u["nickname"]+"\\nРазделов: "+str(len(sections))+"\\nЗаданий: "+str(len(batch))+"\\nФотографий: "+str(len(photos)))
+ return {"ok":True,"sections":len(sections),"tasks":len(batch),"photos":len(photos)}
+
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,category:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
@@ -450,12 +501,13 @@ def internship_section_decision(uid:int,category:str,decision:str,req:Request,no
   if decision=="approve":
    c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=? AND category=? AND status='pending'",(now(),actor["nickname"],uid,category))
   else:
-   c.execute("UPDATE internship_tasks SET status='rejected',review_note=?,reviewed=?,reviewed_by=? WHERE user_id=? AND category=?",(note or "Раздел необходимо исправить и отправить повторно.",now(),actor["nickname"],uid,category))
+   c.execute("UPDATE internship_tasks SET status='rejected',review_note=?,reviewed=?,reviewed_by=? WHERE user_id=? AND status='pending'",(note or "Не пройден критерий «"+category+"».",now(),actor["nickname"],uid))
+   c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
   c.commit()
- action="Раздел стажировки зачтён" if decision=="approve" else "Раздел стажировки отправлен на исправление"
+ action="Критерий стажировки зачтён" if decision=="approve" else "Стажёр исключён после отклонения критерия"
  audit(actor["nickname"],target["nickname"],action,category+((" · "+note) if note else ""))
- vk_send(("Раздел стажировки зачтён" if decision=="approve" else "Раздел стажировки нужно исправить")+"\\nСотрудник: "+target["nickname"]+"\\nРаздел: "+category+"\\nРешение: "+actor["nickname"]+(("\\nКомментарий: "+note) if note else ""))
- return {"ok":True,"decision":decision,"category":category}
+ vk_send(("Критерий стажировки зачтён" if decision=="approve" else "Стажёр исключён из ОРЛС: критерий не пройден")+"\\nСотрудник: "+target["nickname"]+"\\nКритерий: "+category+"\\nРешение: "+actor["nickname"]+(("\\nПричина: "+note) if note else ""))
+ return {"ok":True,"decision":decision,"category":category,"account_removed":decision=="reject"}
 @app.post("/api/internship/bundle/{uid}/{decision}")
 def internship_bundle_decision(uid:int,decision:str,req:Request):
  actor=require_user(req)
