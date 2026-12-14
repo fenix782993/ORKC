@@ -464,8 +464,9 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
  with connect() as c:
   if DATABASE_URL:
    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
-  rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)"+(" RETURNING id" if DATABASE_URL else ""),(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"] if DATABASE_URL else c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
-  else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
+   rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
+  else:
+   rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
   c.commit()
  audit(u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
  return {"ok":True}
