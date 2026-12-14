@@ -8,6 +8,7 @@ from psycopg.errors import UniqueViolation
 from fastapi import FastAPI,Request,Form,UploadFile,File,HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
 ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(ROOT/"data"/"uploads")))
@@ -548,7 +549,7 @@ async def vk_callback(req:Request):
   try:
    p=json.loads(p) if isinstance(p,str) else p;sender=str(o.get("user_id",""))
    if not VK_ADMIN_IDS or sender not in VK_ADMIN_IDS:raise HTTPException(403,"VK user is not authorized")
-   if p.get("cmd") in ("approve","reject"):decide(int(p["id"]),p["cmd"],"VK:"+sender)
+   if p.get("cmd") in ("approve","reject"):await run_in_threadpool(decide,int(p["id"]),p["cmd"],"VK:"+sender)
   except HTTPException:raise
   except Exception:log.exception("VK callback error")
  return "ok"
