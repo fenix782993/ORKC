@@ -311,7 +311,8 @@ def internship_review_legacy(task_id:int,decision:str,req:Request,note:str=Form(
 def get_program(req:Request):
  u=require_user(req)
  with connect() as c:r=c.execute("SELECT criteria,updated,updated_by FROM program_config WHERE id=1").fetchone()
- return {"criteria":r["criteria"] if r else "","config":program_config(),"updated":r["updated"] if r else None,"updated_by":r["updated_by"] if r else None,"can_edit":manager(u)}
+ with connect() as c:pending=c.execute("SELECT COUNT(*) AS n FROM internship_tasks WHERE status='pending'").fetchone()["n"]
+ return {"criteria":r["criteria"] if r else "","config":program_config(),"updated":r["updated"] if r else None,"updated_by":r["updated_by"] if r else None,"can_edit":manager(u),"pending_tasks":pending}
 @app.post("/api/program")
 def save_program(req:Request,criteria:str=Form(...)):
  u=require_user(req)
