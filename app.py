@@ -263,8 +263,9 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
    if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
    else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
   c.commit()
- audit(u["nickname"],u["nickname"],"Отправлена полная стажировка","10 заданий · 20 скриншотов")
- vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: 10\\nСкриншотов: 20")
+ const totalTasks=sections.reduce((n,x)=>n+x.count,0),totalPhotos=sections.reduce((n,x)=>n+x.count*x.screenshots,0)
+ audit(u["nickname"],u["nickname"],"Отправлена полная стажировка",totalTasks+" заданий · "+totalPhotos+" скриншотов")
+ vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+totalTasks+"\\nСкриншотов: "+totalPhotos)
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote_legacy(uid:int,req:Request):
@@ -321,13 +322,21 @@ def save_program(req:Request,criteria:str=Form(...)):
   if not isinstance(sections,list) or not sections or len(sections)>12:raise ValueError()
   seen=set()
   for item in sections:
+   if not isinstance(item,dict):raise ValueError()
    name=str(item.get("name","")).strip();title=str(item.get("title","")).strip();count=int(item.get("count",0));shots=int(item.get("screenshots",0))
-   if not name or not title or name in seen or not 1<=count<=30 or not 1<=shots<=10:raise ValueError()
-   seen.add(name)
- except Exception:raise HTTPException(400,"Проверьте разделы, количество заданий и скриншотов.")
- with connect() as c:c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(json.dumps(data,ensure_ascii=False),now(),u["nickname"]));c.commit()
- audit(u["nickname"],"Программа стажировки","Изменены критерии","Обновлены критерии стажировки")
- return {"ok":True}
+   if not name or len(name)>60 or not title or len(title)>180 or name.casefold() in seen or not 1<=count<=30 or not 1<=shots<=10:raise ValueError()
+   seen.add(name.casefold())
+ except Exception:raise HTTPException(400,"Проверьте разделы: уникальные названия до 60 символов, описание до 180, задания 1–30 и скриншоты 1–10.")
+ # Do not silently invalidate work that is currently waiting for a manager's review.
+ with connect() as c:
+  pending=c.execute("SELECT COUNT(*) AS n FROM internship_tasks WHERE status='pending'").fetchone()["n"]
+  if pending:
+   raise HTTPException(409,f"Сейчас {pending} заданий ожидают проверки. Сначала начальник или заместитель должны рассмотреть очередь, затем можно менять критерии.")
+  c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(json.dumps(data,ensure_ascii=False),now(),u["nickname"]))
+  c.commit()
+ total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
+ audit(u["nickname"],"Программа стажировки","Изменены критерии",f"{len(sections)} разделов · {total_tasks} заданий · {total_photos} скриншотов")
+ return {"ok":True,"sections":len(sections),"tasks":total_tasks,"screenshots":total_photos}
 
 @app.get("/api/handbook")
 def get_handbook(req:Request):
