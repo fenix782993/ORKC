@@ -24,6 +24,19 @@ function invalidateApi(url){
  const keys=API_CACHE_KEYS[url]||[];
  for(const key of keys)apiCache.delete(key);
 }
+function invalidateAfterMutation(url){
+ const rules=[
+  [/^\/api\/(?:login|logout|register|avatar)(?:\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
+  [/^\/api\/(?:admin|internship)(?:\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
+  [/^\/api\/reprimands(?:\/|$)/,['/api/reprimands']],
+  [/^\/api\/handbook(?:\/|$)/,['/api/handbook']],
+  [/^\/api\/program(?:\/|$)/,['/api/program','/api/internship']]
+ ];
+ for(const [pattern,keys] of rules){
+  if(pattern.test(url)){keys.forEach(key=>apiCache.delete(key));return}
+ }
+ apiCache.delete(url);
+}
 async function requestJson(url,opts={}){
  const controller=new AbortController();
  const timeout=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
@@ -46,8 +59,7 @@ async function api(url,opts={}){
   return refreshApi(url);
  }
  const result=await requestJson(url,opts);
- for(const key of Object.keys(API_CACHE_KEYS))if((API_CACHE_KEYS[key]||[]).includes(url))invalidateApi(key);
- invalidateApi(url);
+ invalidateAfterMutation(url);
  return result;
 }
 function refreshApi(url){
