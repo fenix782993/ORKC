@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
-ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(STATIC/"uploads")))
+ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(ROOT/"data"/"uploads")))
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
@@ -188,11 +188,20 @@ def health():
   log.exception("Health check database failure")
   raise HTTPException(503,"Database unavailable")
 @app.get("/media/{media_id}")
-def media_file(media_id:str):
+def media_file(media_id:str,req:Request):
+ require_user(req)
  if not media_id or "/" in media_id or ".." in media_id:raise HTTPException(404,"Not found")
  with connect() as c:row=c.execute("SELECT mime,data FROM media WHERE id=?",(media_id,)).fetchone()
  if not row:raise HTTPException(404,"Not found")
- return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"public, max-age=31536000, immutable"})
+ return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"})
+@app.get("/uploads/{filename}")
+def uploaded_file(filename:str,req:Request):
+ require_user(req)
+ allowed={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif"}
+ if not filename or Path(filename).name!=filename or "/" in filename or "\\" in filename:raise HTTPException(404,"Not found")
+ path=(UPLOADS/filename).resolve()
+ if path.parent!=UPLOADS.resolve() or path.suffix.lower() not in allowed or not path.is_file():raise HTTPException(404,"Not found")
+ return FileResponse(path,media_type=allowed[path.suffix.lower()],headers={"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"})
 @app.post("/api/register")
 def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),rank:str=Form("Не указано"),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
  nickname=nickname.strip();game_mask=game_mask.strip();rank=rank.strip();join_date=join_date.strip()
@@ -238,7 +247,7 @@ async def avatar(req:Request,image:UploadFile=File(...)):
  if DATABASE_URL:
   with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
  else:(UPLOADS/name).write_bytes(data)
- media_url="/media/"+name if DATABASE_URL else "/static/uploads/"+name
+ media_url="/media/"+name if DATABASE_URL else "/uploads/"+name
  with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
  audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":media_url}
 @app.get("/api/roster")
@@ -291,7 +300,7 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
     if DATABASE_URL:
      with connect() as mc:mc.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));mc.commit()
     else:(UPLOADS/name).write_bytes(data)
-    paths.append("/media/"+name if DATABASE_URL else "/static/uploads/"+name)
+    paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
  submitted=now()
  with connect() as c:
@@ -428,7 +437,7 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
    with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));c.commit()
    paths.append("/media/"+name)
   else:
-   (UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
+   (UPLOADS/name).write_bytes(data);paths.append("/uploads/"+name)
  with connect() as c:
   if DATABASE_URL:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
   else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
@@ -490,9 +499,10 @@ def remove(uid:int,req:Request):
 @app.post("/vk/callback")
 async def vk_callback(req:Request):
  b=await req.json()
- if VK_SECRET and b.get("secret")!=VK_SECRET:raise HTTPException(403,"Bad secret")
- if b.get("type")=="confirmation":return VK_CONFIRM
- if b.get("type")=="message_event":
+ event_type=b.get("type")
+ if event_type=="confirmation":return VK_CONFIRM
+ if event_type=="message_event":
+  if not VK_SECRET or not hmac.compare_digest(str(b.get("secret","")),VK_SECRET):raise HTTPException(403,"VK callback secret is not configured or is invalid")
   o=b.get("object",{});p=o.get("payload",{})
   try:
    p=json.loads(p) if isinstance(p,str) else p;sender=str(o.get("user_id",""))
