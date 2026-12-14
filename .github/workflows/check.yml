@@ -16,3 +16,4 @@ jobs:
       - run: node --check static/app.js
       - run: pip install -r requirements.txt
       - run: python -c "import app; print('ORLS import OK')"
+      - run: python -c "import app; paths={r.path for r in app.app.routes}; required={'/api/admin/app/{aid}/{action}','/api/admin/user/{uid}/role','/api/internship/bundle/{uid}/{decision}','/vk/callback'}; missing=required-paths; assert not missing, f'Missing routes: {missing}'; print('Critical routes OK')"
