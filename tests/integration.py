@@ -74,7 +74,7 @@ async def run_checks(tmp):
         sections = app.program_config()["sections"]
         for section in sections:
             screenshots = [
-                ("photos", (f"{section['name']}-{i}.png", b"\\x89PNG\\r\\n\\x1a\\nsmoke", "image/png"))
+                ("photos", (f"{section['name']}-{i}.png", bytes((137,80,78,71,13,10,26,10)) + b"smoke", "image/png"))
                 for i in range(section["count"] * section["screenshots"])
             ]
             submitted = await staff.post(
