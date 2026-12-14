@@ -18,6 +18,7 @@ def main():
         "/api/admin/app/{aid}/{action}",
         "/api/admin/user/{uid}/role",
         "/api/internship/bundle/{uid}/{decision}",
+        "/api/password",
         "/vk/callback",
         "/uploads/{filename}",
         "/media/{media_id}",
