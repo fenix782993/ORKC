@@ -337,12 +337,20 @@ def internship(req:Request):
   if reviewer:
    queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.rank,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no LIMIT 300")]
   trainees=[]
+  trainee_task_rows=[]
   if manager(u):
-   trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(t.id) AS submitted_count,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname LIMIT 200")]
+   trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date FROM users u WHERE u.role='Стажёр' AND u.status='approved' ORDER BY u.nickname LIMIT 200")]
+   trainee_task_rows=[dict(x) for x in c.execute("SELECT t.user_id,t.category,t.task_no,t.status FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE u.role='Стажёр' AND u.status='approved'")]
  for row in tasks+queue:row["photos"]=task_photos(row.get("photo"))
  p=progress(u["id"],cfg) if required else {}
- expected=sum(x["count"] for x in cfg["sections"])
- for trainee in trainees:trainee["eligible"]=trainee["submitted_count"]>=expected and trainee["approved_count"]>=expected
+ expected={(section["name"],number) for section in cfg["sections"] for number in range(1,section["count"]+1)}
+ status_by_user={}
+ for row in trainee_task_rows:status_by_user.setdefault(row["user_id"],{})[(row["category"],int(row["task_no"]))]=row["status"]
+ for trainee in trainees:
+  statuses=status_by_user.get(trainee["id"],{})
+  trainee["submitted_count"]=sum(1 for key in expected if key in statuses)
+  trainee["approved_count"]=sum(1 for key in expected if statuses.get(key)=="approved")
+  trainee["eligible"]=len(statuses.keys() & expected)==len(expected) and all(statuses.get(key)=="approved" for key in expected)
  return {"required":required,"tasks":tasks,"progress":p,"config":cfg,"review_queue":queue,"can_review":reviewer,"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees,"review_queue_limited":len(queue)>=300}
 
 @app.post("/api/internship/submit")
