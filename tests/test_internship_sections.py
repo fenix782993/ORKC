@@ -4,6 +4,9 @@ import os
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 TMP = Path(tempfile.mkdtemp(prefix="orls-internship-test-"))
 os.environ["ENVIRONMENT"] = "test"
