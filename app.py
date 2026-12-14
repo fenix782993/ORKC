@@ -635,7 +635,6 @@ def clear_admin_reprimands(req:Request):
  with connect() as c:
   c.execute("DELETE FROM reprimand_requests")
   c.commit()
- audit(u["nickname"],"Журнал выговоров","Очищен журнал выговоров","Владелец очистил историю заявок на снятие выговоров")
  return {"ok":True}
 
 @app.get("/api/admin/backup")
