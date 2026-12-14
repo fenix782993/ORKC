@@ -35,8 +35,15 @@ TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIR
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 
 DEFAULT_HANDBOOK = "{\"Базовый экзамен\":\"Рекомендуемые вопросы для сдачи базового экзамена.\\n\\nПравила принятия Б/Э для ОРЛС:\\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т. д.\\n2. На полный и чёткий ответ даётся 1 минута. Ответ дольше минуты засчитывается как ошибка.\\n3. Если рядовой покидает область — Б/Э не сдан.\\n4. Обязательно задать все вопросы ниже.\\n5. БЭ проводится не менее 7 минут.\\n\\nВОПРОСЫ И ОТВЕТЫ\\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\\n3. Если при личном досмотре найдено 4 грамма мятной пудры, к какой мере ответственности привлечёте? Ответ: 15.1 КоАП РФ.\\n4. Если гражданин публично клевещет на другого гражданина, какая мера ответственности предусмотрена и кто может привлечь? Ответ: 14.2 КоАП; третье лицо (другой сотрудник правоохранительного органа) или суд.\\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность предусмотрена? Ответ: 43 УК.\\n6. Может ли сотрудник полиции задержать человека, подозреваемого в преступлении, и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\\n7. Если человек некультурно выражается в общественном месте, какая ответственность? Ответ: при грубом нарушении общественного порядка — 17 УК; при негрубом — 17.1 КоАП.\\n8. Если человек зайдёт на территорию служебной парковки УМВД, каковы ваши действия?\\n9. Если сотрудник уснёт в строю, по истечении какого времени он привлекается к дисциплинарной ответственности и по какой статье ВУ? Ответ: не менее 3 минут, 3.9 ВУ.\\n10. Если сотрудник полиции выпрашивает повышение или одобрение рапорта, будет ли ответственность и по какой статье ВУ? Ответ: да, 3.17 ВУ.\\n11. Если задержанный ведёт себя неадекватно, на каком основании наденете на него мешок? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\\n13. Если при личном досмотре найден пистолет TT, каковы дальнейшие действия? Ответ: задержать по причине 19 УК.\\n14. Что будет, если припарковать личное авто, не внесённое в реестр служебного транспорта, на АП УМВД, и по какой статье ВУ? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\\n15. Какая мера ответственности за слежку за военнослужащими УФСБ и по какой статье ФП? Ответ: выговор за 29 ФП.\\n16. При нарушении субординации какая мера ответственности и по какой статье ВУ или ФП? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\\n17. Если задержанный спросит о конституционных правах, что вы ему назовёте?\\n18. Если человек носит оружие в открытом виде, к какой ответственности привлекается? Ответ: 17.6 КоАП.\\n19. На каком основании проводится личный досмотр задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\",\"Система повышения\":\"СИСТЕМА ПОВЫШЕНИЯ ДЛЯ СОТРУДНИКОВ ОРЛС\\n\\nСтажёр → Инструктор:\\n• Провести 5 БЭ.\\n• Провести 3 лекции рядовому составу.\\n• Провести 2 практики задержания.\\n\\nПрапорщик → Младший лейтенант:\\n• Принять 3 БЭ.\\n• Провести 5 лекций рядовому составу.\\n• Провести 5 лекций составу ОБ ППСП.\\n• Провести 2 тренировки составу ОБ ППСП.\\n• Принять 3 практики задержания.\\n\\nМладший лейтенант → Лейтенант:\\n• Принять 5 БЭ.\\n• Провести 8 лекций рядовому составу.\\n• Провести 7 лекций составу ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики задержания.\\n\\nЛейтенант → Старший лейтенант:\\n• Принять 7 БЭ.\\n• Провести 11 лекций рядовому составу.\\n• Провести 9 лекций составу ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик задержания.\\n\\nСтарший лейтенант → Капитан:\\n• Принять 10 БЭ.\\n• Провести 14 лекций рядовому составу.\\n• Провести 12 лекций составу ОБ ППСП.\\n• Провести 8 тренировок составу ОБ ППСП.\\n• Принять 7 практик задержания.\\n\\nКапитан → Майор:\\n• 150 фиксаций общей работы.\\n\\nМайор → Подполковник:\\n• 250 фиксаций общей работы.\",\"Снятие внутреннего выговора\":\"КРИТЕРИИ СНЯТИЯ ВНУТРЕННЕГО ВЫГОВОРА\\n\\nОбщие правила:\\n• На снятие выговора даётся 5 суток.\\n• Если выговор не снят в срок, сотрудник исключается из отдела.\\n• Сотрудник подаёт заявку на сайте: указывает звание, пояснение и прикладывает скриншоты. Решение принимает начальник или заместитель.\\n\\nИнструкторы и стажёры:\\n• Провести 5 БЭ.\\n• Прочитать 7 лекций рядовому составу.\\n• Прочитать 7 лекций ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик у рядовых.\\n\\nСтаршие инструкторы:\\n• Провести 4 БЭ.\\n• Прочитать 6 лекций рядовому составу.\\n• Прочитать 6 лекций ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики у рядовых.\\n• Проверить 15 рапортов.\\n\\nЗаместители начальника:\\n• Проверить 15 рапортов.\\n• Провести 3 тренировки личному составу ОРЛС.\\n• Провести 3 лекции личному составу ОРЛС.\\n• Провести 3 набора в ОРЛС.\",\"Лекции\":\"РАЗДЕЛ ЛЕКЦИЙ\\n\\nФайл с полными текстами лекций в текущем наборе файлов не обнаружен. Пока раздел создан отдельно, чтобы начальник или заместитель могли добавить и сохранить материалы. Пришлите файл с лекциями — я перенесу сюда полный текст, разбив его на отдельные занятия.\"}"
+SESSION_SECRET=os.getenv("SESSION_SECRET","").strip()
+IS_PRODUCTION=bool(os.getenv("RENDER")) or os.getenv("ENVIRONMENT","").strip().lower() in ("production","prod")
+if IS_PRODUCTION and len(SESSION_SECRET)<32:
+ raise RuntimeError("SESSION_SECRET must be configured with at least 32 characters in production.")
+if not SESSION_SECRET:
+ SESSION_SECRET=secrets.token_urlsafe(48)
+ log.warning("SESSION_SECRET is temporary: configure a persistent secret before production.")
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
-app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET") or "orls-dev-session-secret-change-in-render",max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+app.add_middleware(SessionMiddleware,secret_key=SESSION_SECRET,max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
@@ -54,9 +61,20 @@ class PgCompat:
    if typ is None:self.conn.commit()
    else:self.conn.rollback()
   finally:self.conn.close()
+class SQLiteConnection(sqlite3.Connection):
+ def __exit__(self,exc_type,exc_value,traceback):
+  try:
+   return super().__exit__(exc_type,exc_value,traceback)
+  finally:
+   self.close()
 def connect():
  if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=None))
- c=sqlite3.connect(DB,timeout=20);c.row_factory=sqlite3.Row;return c
+ Path(DB).parent.mkdir(parents=True,exist_ok=True)
+ c=sqlite3.connect(DB,timeout=20,factory=SQLiteConnection)
+ c.row_factory=sqlite3.Row
+ c.execute("PRAGMA foreign_keys=ON")
+ c.execute("PRAGMA busy_timeout=20000")
+ return c
 def password_hash(p):
  s=secrets.token_bytes(16);return s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p.encode(),s,310000).hex()
 def password_ok(p,s):
@@ -89,6 +107,8 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    ALTER TABLE users ADD COLUMN IF NOT EXISTS join_date TEXT;
    ALTER TABLE users ADD COLUMN IF NOT EXISTS rank TEXT;
    """)
@@ -99,6 +119,17 @@ def init():
    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
    CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
+   """)
+   c.execute("PRAGMA journal_mode=WAL")
+   c.executescript("""
+   CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
+   CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
+   CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
+   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    """)
    try:c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
    except sqlite3.OperationalError:pass
