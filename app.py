@@ -90,8 +90,8 @@ def password_ok(p,s):
   a,b=s.split("$");return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256",p.encode(),bytes.fromhex(a),310000).hex(),b)
  except Exception:return False
 def valid_image(data,mime):
- if mime=="image/jpeg":return data.startswith(b"\\xff\\xd8\\xff")
- if mime=="image/png":return data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+ if mime=="image/jpeg":return data.startswith(b"\xff\xd8\xff")
+ if mime=="image/png":return data.startswith(b"\x89PNG\r\n\x1a\n")
  if mime=="image/gif":return data.startswith((b"GIF87a",b"GIF89a"))
  if mime=="image/webp":return len(data)>=12 and data[:4]==b"RIFF" and data[8:12]==b"WEBP"
  return False
