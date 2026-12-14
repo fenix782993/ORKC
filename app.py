@@ -684,14 +684,57 @@ def clear_admin_activity(req:Request):
   c.commit()
  return {"ok":True}
 
+def _delete_reprimand_rows(c,rows):
+ media_ids=[]
+ upload_names=[]
+ for row in rows:
+  try:photos=json.loads(row["photos"] or "[]")
+  except Exception:photos=[]
+  for path in photos:
+   if isinstance(path,str) and path.startswith("/media/"):
+    media_ids.append(path.rsplit("/",1)[-1])
+   elif isinstance(path,str) and path.startswith("/uploads/"):
+    upload_names.append(path.rsplit("/",1)[-1])
+ if rows:
+  ids=[int(row["id"]) for row in rows]
+  marks=",".join("?" for _ in ids)
+  c.execute("DELETE FROM reprimand_requests WHERE id IN ("+marks+")",ids)
+  if media_ids:
+   marks=",".join("?" for _ in media_ids)
+   c.execute("DELETE FROM media WHERE id IN ("+marks+")",media_ids)
+ return upload_names
+
+@app.delete("/api/admin/reprimands/{rid}")
+def delete_admin_reprimand(rid:int,req:Request):
+ u=require_user(req)
+ if not is_owner(u):raise HTTPException(403,"Удалять записи журнала выговоров может только владелец.")
+ with connect() as c:
+  row=c.execute("SELECT * FROM reprimand_requests WHERE id=?",(rid,)).fetchone()
+  if not row:raise HTTPException(404,"Запись журнала не найдена.")
+  upload_names=_delete_reprimand_rows(c,[dict(row)])
+  c.commit()
+ for name in upload_names:
+  if name and Path(name).name==name:
+   try:(UPLOADS/name).unlink(missing_ok=True)
+   except OSError:pass
+ audit(u["nickname"],"Журнал выговоров","Удалена запись","Заявка №"+str(rid))
+ return {"ok":True,"deleted_id":rid}
+
 @app.delete("/api/admin/reprimands")
 def clear_admin_reprimands(req:Request):
  u=require_user(req)
  if not is_owner(u):raise HTTPException(403,"Очищать журнал выговоров может только владелец.")
  with connect() as c:
-  c.execute("DELETE FROM reprimand_requests")
+  rows=[dict(x) for x in c.execute("SELECT * FROM reprimand_requests").fetchall()]
+  upload_names=_delete_reprimand_rows(c,rows)
   c.commit()
- return {"ok":True}
+ for name in upload_names:
+  if name and Path(name).name==name:
+   try:(UPLOADS/name).unlink(missing_ok=True)
+   except OSError:pass
+ audit(u["nickname"],"Журнал выговоров","Журнал очищен","Удалено записей: "+str(len(rows)))
+ return {"ok":True,"deleted":len(rows)}
+
 
 @app.get("/api/admin/backup")
 def admin_backup(req:Request):
