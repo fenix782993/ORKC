@@ -415,11 +415,10 @@ def admin(req:Request):
  u=require_user(req)
  if not manager(u):raise HTTPException(403,"Недостаточно прав.")
  with connect() as c:
-  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date FROM users ORDER BY id DESC")]
-  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC")]
+  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date FROM users ORDER BY id DESC LIMIT 500")]
+  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC LIMIT 200")]
   logs=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")]
- return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u)}
-@app.post("/api/admin/app/{aid}/{action}")
+ return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u),"users_limited":len(users)>=500,"apps_limited":len(apps)>=200}@app.post("/api/admin/app/{aid}/{action}")
 def app_action(aid:int,action:str,req:Request):
  u=require_user(req)
  if not manager(u):raise HTTPException(403,"Нет прав.")
