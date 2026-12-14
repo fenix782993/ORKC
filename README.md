@@ -11,16 +11,31 @@
 - VK Callback API: кнопки одобрения/отклонения заявок.
 - SQLite база создаётся автоматически.
 
+## Настройка окружения
+Список переменных находится в `.env.example`. Это шаблон: реальные пароли, SESSION_SECRET и VK-токен в GitHub не добавляй — указывай их в панели хостинга.
+- `SESSION_SECRET`: случайная строка не короче 32 символов; обязательна в production.
+- `OWNER_PASSWORD`: пароль владельца `Fenix_Rudcov`, минимум 12 символов. Без него аккаунт владельца автоматически не создаётся.
+- `DATABASE_URL`: строка подключения PostgreSQL. Если пустая, используется SQLite.
+- `UPLOAD_DIR`: постоянная папка для загруженных файлов при использовании SQLite.
+
+Сгенерировать SESSION_SECRET:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
 ## Локально
-Установи Python 3.11+, задай `OWNER_PASSWORD` (не менее 12 символов), затем:
+Установи Python 3.11+, задай переменные окружения из `.env.example`, затем:
 ```bash
 pip install -r requirements.txt
-uvicorn app:app --reload
+uvicorn app:app --host 127.0.0.1 --port 8000 --reload
 ```
 Открой http://127.0.0.1:8000. Владелец создаётся автоматически как `Fenix_Rudcov`.
 
+## Развёртывание на хостинге
+Команда запуска: `uvicorn app:app --host 0.0.0.0 --port $PORT` (если платформа передаёт PORT). Для SQLite и загруженных файлов обязательно подключи постоянное хранилище и укажи `DB_PATH` и `UPLOAD_DIR` на нём. Если хостинг предоставляет PostgreSQL, укажи `DATABASE_URL`; при этом загруженные изображения хранятся в таблице media. Проверь, что платформа поддерживает Python 3.11+ и ASGI/uvicorn.
+
 ## Render
-`render.yaml` настроен на постоянный диск `/var/data`. Для сохранения SQLite и аватаров после перезапуска нужен Render Persistent Disk (платный тариф). Добавь `OWNER_PASSWORD` в Environment. Без него владелец не создаётся.
+`render.yaml` описывает сервис и переменные окружения. Для SQLite и аватаров после перезапуска нужен постоянный диск. Добавь `OWNER_PASSWORD` и проверь, что `SESSION_SECRET` задан.
 
 ## VK
 Включи Callback API у сообщества и укажи `https://ТВОЙ-ДОМЕН/vk/callback`, API 5.199, события `confirmation` и `message_event`. В переменные окружения добавь `VK_GROUP_TOKEN`, `VK_PEER_ID`, `VK_CONFIRMATION_CODE`, `VK_SECRET`, `VK_ADMIN_IDS` (VK numeric user IDs allowed to approve/reject). Не публикуй токен в репозитории.
