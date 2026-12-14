@@ -8,7 +8,7 @@
 - Одобрение и отклонение заявок руководством; повторная подача после отказа с тем же ником.
 - Роли: стажёр, инструктор, старший инструктор, заместитель начальника и начальник отдела.
 - Личные дела сотрудников, аватары, смена собственного пароля, состав и управление должностями.
-- Настраиваемая программа стажировки, отправка комплектов скриншотов и пошаговая проверка.
+- Настраиваемая программа стажировки: один массовый фотоотчёт на раздел (например, 5 БЭ × 2 фото = 10 файлов), отдельная проверка и повторная сдача только отклонённого раздела.
 - Методичка с экзаменационными материалами, системой повышения и лекциями.
 - Заявки на снятие внутреннего выговора.
 - Журнал административных действий и VK-уведомления с кнопками одобрения/отклонения.
@@ -100,3 +100,8 @@ GitHub Actions проверяет синтаксис Python и JavaScript, ус�
 - PostgreSQL connections use a bounded psycopg pool (1–10 connections) instead of opening a fresh TCP connection for every request.
 - Management users can inspect the latest 200 audit events in **История действий**. The owner can download a compressed full database export from that page; binary media is included as base64.
 - The export endpoint is a manual recovery copy, not an automatic off-site backup schedule. Configure the PostgreSQL provider's managed backups/PITR and an independent encrypted object-storage destination before claiming automated backups. Do not store personnel backups in a public GitHub repository or on Render's ephemeral filesystem.
+
+
+## Сдача стажировки по разделам
+
+Стажёр открывает раздел, например «Экзамены / 5 БЭ», выбирает сразу все 10 фотографий (2 на каждый экзамен) и отправляет один комплект. Лекции и практики отправляются отдельно тем же способом. Руководитель проверяет раздел целиком: зачёт фиксирует весь раздел, отказ возвращает только этот раздел на пересдачу и не удаляет учётную запись. После зачёта всех разделов руководитель назначает стажёра инструктором.

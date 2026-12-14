@@ -71,12 +71,18 @@ async def run_checks(tmp):
         assert me.status_code == 200, me.text
         assert me.json()["internship"]["Экзамены"] == {"approved": 0, "total": 5}
 
-        screenshots = [
-            ("photos", (f"screen-{i}.png", b"\x89PNG\r\n\x1a\nsmoke", "image/png"))
-            for i in range(20)
-        ]
-        submitted = await staff.post("/api/internship/submit", files=screenshots)
-        assert submitted.status_code == 200, submitted.text
+        sections = app.program_config()["sections"]
+        for section in sections:
+            screenshots = [
+                ("photos", (f"{section['name']}-{i}.png", bytes((137,80,78,71,13,10,26,10)) + b"smoke", "image/png"))
+                for i in range(section["count"] * section["screenshots"])
+            ]
+            submitted = await staff.post(
+                "/api/internship/submit",
+                data={"category": section["name"]},
+                files=screenshots,
+            )
+            assert submitted.status_code == 200, submitted.text
         own_tasks = await staff.get("/api/internship")
         assert own_tasks.status_code == 200
         assert len(own_tasks.json()["tasks"]) == 10
@@ -84,6 +90,12 @@ async def run_checks(tmp):
         review_queue = await owner.get("/api/internship")
         assert review_queue.status_code == 200
         assert len(review_queue.json()["review_queue"]) == 10
+        for section in sections:
+            decision = await owner.post(
+                f"/api/internship/section/{user_row['id']}/{section['name']}/approve",
+                data={"note": ""},
+            )
+            assert decision.status_code == 200, decision.text
         promoted = await owner.post(f"/api/internship/bundle/{user_row['id']}/approve")
         assert promoted.status_code == 200, promoted.text
         after_promotion = await staff.get("/api/me")
