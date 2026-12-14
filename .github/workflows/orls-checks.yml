@@ -27,7 +27,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt httpx==0.28.1
       - name: Compile Python
-        run: python -m compileall -q app.py
+        run: python -m compileall -q app.py tests
       - name: Check frontend JavaScript
         run: node --check static/app.js
       - name: Import app and check health
@@ -40,6 +40,8 @@ jobs:
           assert any(getattr(route, "path", "") == "/api/admin/backup" for route in app.app.routes)
           print("ORLS import and route smoke checks OK")
           PY
+      - name: Test section-based internship upload, review and retry
+        run: python tests/test_internship_sections.py
       - name: Test API rate limiting
         run: |
           python - <<'PY'
