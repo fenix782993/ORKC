@@ -43,7 +43,15 @@ if not SESSION_SECRET:
  SESSION_SECRET=secrets.token_urlsafe(48)
  log.warning("SESSION_SECRET is temporary: configure a persistent secret before production.")
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
-app.add_middleware(SessionMiddleware,secret_key=SESSION_SECRET,max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+app.add_middleware(SessionMiddleware,secret_key=SESSION_SECRET,max_age=60*60*24*30,https_only=IS_PRODUCTION or os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+@app.middleware("http")
+async def security_headers(req:Request,call_next):
+ response=await call_next(req)
+ response.headers.setdefault("X-Content-Type-Options","nosniff")
+ response.headers.setdefault("X-Frame-Options","DENY")
+ response.headers.setdefault("Referrer-Policy","strict-origin-when-cross-origin")
+ response.headers.setdefault("Permissions-Policy","camera=(), microphone=(), geolocation=()")
+ return response
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
@@ -81,6 +89,12 @@ def password_ok(p,s):
  try:
   a,b=s.split("$");return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256",p.encode(),bytes.fromhex(a),310000).hex(),b)
  except Exception:return False
+def valid_image(data,mime):
+ if mime=="image/jpeg":return data.startswith(b"\\xff\\xd8\\xff")
+ if mime=="image/png":return data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+ if mime=="image/gif":return data.startswith((b"GIF87a",b"GIF89a"))
+ if mime=="image/webp":return len(data)>=12 and data[:4]==b"RIFF" and data[8:12]==b"WEBP"
+ return False
 def audit(actor,target,action,details=""):
  with connect() as c:c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",(actor,target,action,details,now()));c.commit()
 def vk_send(message,keyboard=None):
@@ -205,7 +219,7 @@ def uploaded_file(filename:str,req:Request):
 @app.post("/api/register")
 def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),rank:str=Form("Не указано"),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
  nickname=nickname.strip();game_mask=game_mask.strip();rank=rank.strip();join_date=join_date.strip()
- if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2 or len(rank)>60:raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
+ if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(password)>128 or len(game_mask)<2 or len(game_mask)>32 or len(rank)>60:raise HTTPException(400,"Проверь данные: ник 3–32 символа, маска 2–32, звание до 60, пароль 8–128 символов.")
  if nickname.casefold()==OWNER.casefold():raise HTTPException(400,"Этот ник зарезервирован.")
  if requested_role not in ("Стажёр","Инструктор","Старший инструктор"):raise HTTPException(400,"Эту должность назначает руководство.")
  if requested_role=="Стажёр" and not join_date:raise HTTPException(400,"Укажите дату вступления в организацию.")
@@ -242,7 +256,7 @@ def get_me(req:Request):
 @app.post("/api/avatar")
 async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
- if not ext or not data or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
+ if not ext or not data or len(data)>3*1024*1024 or not valid_image(data,image.content_type):raise HTTPException(400,"Нужен корректный PNG/JPG/WEBP/GIF до 3 МБ.")
  name=secrets.token_hex(20)+ext
  if DATABASE_URL:
   with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
@@ -294,7 +308,7 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
     data=await photo.read(8*1024*1024+1)
     total_bytes+=len(data)
-    if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+    if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
     if total_bytes>80*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 80 МБ.")
     name=secrets.token_hex(20)+ext
     if DATABASE_URL:
@@ -424,7 +438,7 @@ def get_reprimands(req:Request):
 @app.post("/api/reprimands")
 async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
- if len(rank.strip())<2 or len(details.strip())<5:raise HTTPException(400,"Укажите звание и пояснение.")
+ if len(rank.strip())<2 or len(rank.strip())>60 or len(details.strip())<5 or len(details.strip())>3000:raise HTTPException(400,"Укажите звание (2–60 символов) и пояснение (5–3000 символов).")
  if not 1<=len(photos)<=10:raise HTTPException(400,"Загрузите от 1 до 10 скриншотов.")
  paths=[];total_bytes=0
  for photo in photos:
