@@ -9,26 +9,55 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=s=>{if(!s)return '—';try{return new Date(s).toLocaleDateString('ru-RU')}catch{return s}};
 const time=s=>{if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU')}catch{return s}};
 function toast(s){let n=$('#toast');if(!n){n=document.createElement('div');n.id='toast';document.body.append(n)}n.textContent=s;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3200)}
-const apiCache=new Map(),apiPending=new Map();const API_CACHE_TTL=60000;
+const apiCache=new Map(),apiPending=new Map();
+const API_CACHE_TTL=45000,API_TIMEOUT_MS=15000;
+const API_CACHE_KEYS={
+ '/api/session':['/api/session'],
+ '/api/roster':['/api/roster','/api/admin'],
+ '/api/admin':['/api/admin','/api/roster'],
+ '/api/internship':['/api/internship','/api/admin'],
+ '/api/program':['/api/program'],
+ '/api/handbook':['/api/handbook'],
+ '/api/reprimands':['/api/reprimands']
+};
+function invalidateApi(url){
+ const keys=API_CACHE_KEYS[url]||[];
+ for(const key of keys)apiCache.delete(key);
+}
+async function requestJson(url,opts={}){
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
+ try{
+  const response=await fetch(url,{...opts,signal:controller.signal});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(data.detail||'Ошибка запроса ('+response.status+')');
+  return data;
+ }catch(error){
+  if(error.name==='AbortError')throw Error('Сервер не ответил за 15 секунд. Повторите действие.');
+  throw error;
+ }finally{clearTimeout(timeout)}
+}
 async function api(url,opts={}){
- const method=(opts.method||'GET').toUpperCase(),key=url;
+ const method=(opts.method||'GET').toUpperCase();
  if(method==='GET'){
-  const hit=apiCache.get(key);
-  if(hit){
-   if(Date.now()-hit.time<API_CACHE_TTL)return hit.data;
-   if(!apiPending.has(key))refreshApi(key).catch(()=>{});
-   return hit.data;
-  }
-  if(apiPending.has(key))return apiPending.get(key);
-  return refreshApi(key);
+  const hit=apiCache.get(url);
+  if(hit&&Date.now()-hit.time<API_CACHE_TTL)return hit.data;
+  if(apiPending.has(url))return apiPending.get(url);
+  return refreshApi(url);
  }
- const r=await fetch(url,opts);let d={};try{d=await r.json()}catch{}
- if(!r.ok)throw Error(d.detail||'Ошибка запроса');
- apiCache.clear();return d;
+ const result=await requestJson(url,opts);
+ for(const key of Object.keys(API_CACHE_KEYS))if((API_CACHE_KEYS[key]||[]).includes(url))invalidateApi(key);
+ invalidateApi(url);
+ return result;
 }
 function refreshApi(url){
- const task=(async()=>{const r=await fetch(url,{cache:'no-store'});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Ошибка запроса');apiCache.set(url,{time:Date.now(),data:d});return d})().finally(()=>apiPending.delete(url));
- apiPending.set(url,task);return task;
+ if(apiPending.has(url))return apiPending.get(url);
+ const task=requestJson(url,{cache:'no-store'}).then(data=>{
+  apiCache.set(url,{time:Date.now(),data});
+  return data;
+ }).finally(()=>apiPending.delete(url));
+ apiPending.set(url,task);
+ return task;
 }
 function prefetchAppData(){
  if(!user||user.status!=='approved')return;
