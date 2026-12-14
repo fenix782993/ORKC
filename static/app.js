@@ -33,11 +33,11 @@ function invalidateKeys(keys){
 }
 function invalidateAfterMutation(url){
  const rules=[
-  [/^\\/api\\/(?:login|logout|register|avatar)(?:\\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
-  [/^\\/api\\/(?:admin|internship)(?:\\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
-  [/^\\/api\\/reprimands(?:\\/|$)/,['/api/reprimands']],
-  [/^\\/api\\/handbook(?:\\/|$)/,['/api/handbook']],
-  [/^\\/api\\/program(?:\\/|$)/,['/api/program','/api/internship']]
+  [/^\/api\/(?:login|logout|register|avatar)(?:\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
+  [/^\/api\/(?:admin|internship)(?:\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
+  [/^\/api\/reprimands(?:\/|$)/,['/api/reprimands']],
+  [/^\/api\/handbook(?:\/|$)/,['/api/handbook']],
+  [/^\/api\/program(?:\/|$)/,['/api/program','/api/internship']]
  ];
  for(const [pattern,keys] of rules){
   if(pattern.test(url)){invalidateKeys(keys);return}
@@ -47,7 +47,8 @@ function invalidateAfterMutation(url){
 async function requestJson(url,opts={}){
  const controller=new AbortController();
  const upload=typeof FormData!=='undefined'&&opts.body instanceof FormData;
- const timeout=setTimeout(()=>controller.abort(),upload?API_UPLOAD_TIMEOUT_MS:API_TIMEOUT_MS); try{
+ const timeout=setTimeout(()=>controller.abort(),upload?API_UPLOAD_TIMEOUT_MS:API_TIMEOUT_MS);
+ try{
   const response=await fetch(url,{...opts,signal:controller.signal});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw Error(data.detail||'Ошибка запроса ('+response.status+')');
