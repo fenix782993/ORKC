@@ -18,6 +18,6 @@ jobs:
       - run: python -c "import app; print('ORLS import OK')"
       - name: Verify critical API routes
         run: |
-          python -c 'import app; paths={r.path for r in app.app.routes}; required={"/api/admin/app/{aid}/{action}","/api/admin/user/{uid}/role","/api/internship/bundle/{uid}/{decision}","/vk/callback","/uploads/{filename}","/media/{media_id}"}; missing=required-paths; assert not missing, f"Missing routes: {missing}"; print("Critical routes OK")'
+          python -c 'import app; paths={r.path for r in app.app.routes}; required={"/api/admin/app/{aid}/{action}","/api/admin/user/{uid}/role","/api/internship/bundle/{uid}/{decision}","/api/password","/vk/callback","/uploads/{filename}","/media/{media_id}"}; missing=required-paths; assert not missing, f"Missing routes: {missing}"; print("Critical routes OK")'
       - name: Run application smoke tests
         run: python tests/smoke.py
