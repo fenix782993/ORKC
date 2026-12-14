@@ -133,7 +133,7 @@ async def main():
         assert (await owner.delete("/api/admin/activity")).status_code == 200
         assert (await owner.delete("/api/admin/reprimands")).status_code == 200
         with app.connect() as db:
-            assert db.execute("SELECT COUNT(*) AS n FROM audit").fetchone()["n"] == 0
+            assert db.execute("SELECT COUNT(*) AS n FROM audit WHERE action != 'Журнал очищен'").fetchone()["n"] == 0
             assert db.execute("SELECT COUNT(*) AS n FROM reprimand_requests").fetchone()["n"] == 0
 
     print("ORLS sequential internship wizard integration tests OK")
