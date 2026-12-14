@@ -106,6 +106,7 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
    CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
    CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
@@ -161,10 +162,10 @@ def require_user(req):
  return u
 def progress(uid,config=None):
  sections=(config or program_config())["sections"]
- with connect() as c:rows=c.execute("SELECT category,status FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
+ with connect() as c:rows=c.execute("SELECT category,status,task_no FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
  out={x["name"]:{"approved":0,"total":x["count"]} for x in sections}
  for r in rows:
-  if r["category"] in out and r["status"]=="approved" and int(r.get("task_no") or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
+  if r["category"] in out and r["status"]=="approved" and int(r["task_no"] or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
  for item in out.values():item["approved"]=min(item["approved"],item["total"])
  return out
 def decide(aid,decision,actor):
@@ -208,7 +209,7 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
     uid=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
     aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
    else:
-    cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
+    cur=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None))
     uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
    c.commit()
   except (sqlite3.IntegrityError,UniqueViolation):raise HTTPException(409,"Такой ник уже зарегистрирован.")
