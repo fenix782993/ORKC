@@ -457,3 +457,12 @@ button:active,.btn:active,.red-btn:active,.ghost-btn:active,.small-btn:active{
 @media(max-width:760px){
  .panel,.card,.reference-stat,.quick-card,.person-card{box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035)!important}
 }
+
+/* Profile uploads and accessible focus states */
+.avatar-upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0;padding:14px 16px;border:1px solid rgba(126,190,255,.18);border-radius:14px;background:rgba(7,20,38,.42)}
+.avatar-upload label{display:grid;gap:7px;color:#dcecff;font-size:12px;font-weight:650}
+.avatar-upload input[type=file]{max-width:min(100%,360px);color:#9fb7d2;font-size:11px}
+.avatar-upload button{margin-left:auto}
+:where(button,a,input,select,textarea):focus-visible{outline:2px solid rgba(115,195,255,.9);outline-offset:3px}
+button:disabled{opacity:.58;cursor:not-allowed}
+@media(max-width:600px){.avatar-upload{align-items:stretch;flex-direction:column}.avatar-upload button{margin-left:0;width:100%}}
