@@ -220,10 +220,10 @@ def decide(aid,decision,actor):
   c.execute("UPDATE users SET status=?,role=? WHERE id=?",("approved" if decision=="approve" else "rejected",a["requested_role"] if decision=="approve" else "Стажёр",a["uid"]));c.commit()
  audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
  vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка ОРЛС: "+a["nickname"]+" · "+actor)
-@app.get("/")
+@app.api_route("/", methods=["GET","HEAD"])
 def index(req:Request):
  return FileResponse(STATIC/"index.html")
-@app.get("/health")
+@app.api_route("/health", methods=["GET","HEAD"])
 def health():
  try:
   with connect() as c:c.execute("SELECT 1").fetchone()
