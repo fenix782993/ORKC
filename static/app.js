@@ -5,6 +5,12 @@ const CATEGORIES=[{name:'Экзамены',count:5,subtitle:'Провести п
 const isOwner=()=>owner||user?.nickname==='Fenix_Rudcov';
 const isManager=()=>!!user&&(isOwner()||['Начальник отдела','Заместитель начальника'].includes(user.role));
 const canReview=()=>isManager();
+const internshipSectionLabel=section=>{
+ if(section.name==='Экзамены')return section.count+' БЭ';
+ if(section.name==='Лекции')return section.count+' лекции';
+ if(section.name==='Практики задержания')return section.count+' практики';
+ return section.name;
+};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>{if(!s)return '—';try{return new Date(s).toLocaleDateString('ru-RU')}catch{return s}};
 const time=s=>{if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU')}catch{return s}};
@@ -161,7 +167,7 @@ async function renderInternship(){try{
  const categories=(d.config?.sections||CATEGORIES.map(x=>({...x,screenshots:2}))).map((cat,i)=>({...cat,icon:['✦','▤','◈','◇','✧'][i%5]}));
  const totalTasks=categories.reduce((n,x)=>n+x.count,0),totalPhotos=categories.reduce((n,x)=>n+x.count*x.screenshots,0);
  const totalApproved=Object.values(d.progress).reduce((n,x)=>n+x.approved,0),pending=d.tasks.filter(x=>x.status==='pending').length;
- const tabs=categories.map((cat,i)=>'<button type="button" class="tab '+(i===0?'active':'')+'" data-cat="'+esc(cat.name)+'">'+cat.icon+' '+esc(cat.name)+' <span>'+(d.progress[cat.name]?.approved||0)+'/'+cat.count+'</span></button>').join('');
+ const tabs=categories.map((cat,i)=>'<button type="button" class="tab '+(i===0?'active':'')+'" data-cat="'+esc(cat.name)+'">'+cat.icon+' '+esc(internshipSectionLabel(cat))+' <span>'+(d.progress[cat.name]?.approved||0)+'/'+cat.count+'</span></button>').join('');
  const panes=categories.map((cat,i)=>{
   const tasks=d.tasks.filter(x=>x.category===cat.name),approved=tasks.filter(x=>x.status==='approved').length,waiting=tasks.filter(x=>x.status==='pending').length,rejected=tasks.filter(x=>x.status==='rejected').length;
   const done=approved===cat.count,status=done?'ЗАЧТЕНО':waiting?'НА ПРОВЕРКЕ':rejected?'НУЖНА ПЕРЕСДАЧА':'НЕ ОТПРАВЛЕНО';
