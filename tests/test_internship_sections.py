@@ -129,6 +129,51 @@ async def main():
             ).fetchall()
             assert all(row["status"] == "pending" and row["review_note"] == "" for row in rows)
 
+    # Individual task review: a failed task closes the trainee account.
+    third_id = create_trainee("SingleTaskRejectTrainee")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as trainee, \
+               httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as owner:
+        await login(trainee, "SingleTaskRejectTrainee", "Trainee-password-123!")
+        await login(owner, "Fenix_Rudcov", "Owner-test-password-123!")
+        sent = await upload_section(trainee, exam)
+        assert sent.status_code == 200, sent.text
+        with app.connect() as db:
+            task = db.execute(
+                "SELECT id FROM internship_tasks WHERE user_id=? AND category=? ORDER BY task_no LIMIT 1",
+                (third_id, exam["name"]),
+            ).fetchone()
+        rejected_task = await owner.post(
+            f"/api/internship/task/{task['id']}/reject",
+            data={"note": "Фото не подтверждает проведение экзамена."},
+        )
+        assert rejected_task.status_code == 200, rejected_task.text
+        with app.connect() as db:
+            account = db.execute("SELECT status FROM users WHERE id=?", (third_id,)).fetchone()
+            assert account["status"] == "removed"
+            pending_rows = db.execute(
+                "SELECT COUNT(*) AS n FROM internship_tasks WHERE user_id=? AND status='pending'",
+                (third_id,),
+            ).fetchone()
+            assert pending_rows["n"] == 0
+
+    # Only the owner can clear either journal.
+    with app.connect() as db:
+        db.execute(
+            "INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",
+            ("test", "test", "test event", "", app.now()),
+        )
+        db.commit()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as trainee, \
+               httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url="http://orls.test") as owner:
+        await login(trainee, "SectionRetryTrainee", "Trainee-password-123!")
+        await login(owner, "Fenix_Rudcov", "Owner-test-password-123!")
+        forbidden = await trainee.delete("/api/admin/activity")
+        assert forbidden.status_code == 403, forbidden.text
+        cleared = await owner.delete("/api/admin/activity")
+        assert cleared.status_code == 200, cleared.text
+        with app.connect() as db:
+            assert db.execute("SELECT COUNT(*) AS n FROM audit").fetchone()["n"] == 0
+
     print("ORLS section-based internship integration tests OK")
 
 
