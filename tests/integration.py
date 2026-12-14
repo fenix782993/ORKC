@@ -71,6 +71,25 @@ async def run_checks(tmp):
         assert me.status_code == 200, me.text
         assert me.json()["internship"]["Экзамены"] == {"approved": 0, "total": 5}
 
+        screenshots = [
+            ("photos", (f"screen-{i}.png", b"\\x89PNG\\r\\n\\x1a\\nsmoke", "image/png"))
+            for i in range(20)
+        ]
+        submitted = await staff.post("/api/internship/submit", files=screenshots)
+        assert submitted.status_code == 200, submitted.text
+        own_tasks = await staff.get("/api/internship")
+        assert own_tasks.status_code == 200
+        assert len(own_tasks.json()["tasks"]) == 10
+        assert all(len(task["photos"]) == 2 for task in own_tasks.json()["tasks"])
+        review_queue = await owner.get("/api/internship")
+        assert review_queue.status_code == 200
+        assert len(review_queue.json()["review_queue"]) == 10
+        promoted = await owner.post(f"/api/internship/bundle/{user_row['id']}/approve")
+        assert promoted.status_code == 200, promoted.text
+        after_promotion = await staff.get("/api/me")
+        assert after_promotion.json()["user"]["role"] == "Инструктор"
+        assert after_promotion.json()["internship"]["Экзамены"] == {"approved": 5, "total": 5}
+
         avatar = await staff.post(
             "/api/avatar",
             files={"image": ("avatar.png", b"\x89PNG\r\n\x1a\nsmoke", "image/png")},
