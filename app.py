@@ -408,6 +408,30 @@ def internship_promote_legacy(uid:int,req:Request):
  actor=require_user(req)
  if not manager(actor):raise HTTPException(403,"Недостаточно прав.")
  raise HTTPException(410,"Используйте пошаговую проверку полного комплекта стажировки.")
+@app.post("/api/internship/task/{task_id}/{decision}")
+def internship_task_decision(task_id:int,decision:str,req:Request,note:str=Form("")):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Решение по стажировке доступно только начальнику и заместителю.")
+ if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
+ note=note.strip()
+ if decision=="reject" and len(note)<3:raise HTTPException(400,"Укажите причину отклонения (не менее 3 символов).")
+ if len(note)>500:raise HTTPException(400,"Комментарий не должен превышать 500 символов.")
+ with connect() as c:
+  row=c.execute("SELECT t.*,u.nickname,u.status AS user_status,u.role AS user_role FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.id=?",(task_id,)).fetchone()
+  if not row or row["user_status"]!="approved" or row["user_role"]!="Стажёр":raise HTTPException(404,"Задание или стажёр не найдены.")
+  if row["status"]!="pending":raise HTTPException(409,"Это задание уже проверено другим руководителем.")
+  changed=c.execute("UPDATE internship_tasks SET status=?,review_note=?,reviewed=?,reviewed_by=? WHERE id=? AND status='pending'",("approved" if decision=="approve" else "rejected",note,now(),actor["nickname"],task_id))
+  if changed.rowcount!=1:raise HTTPException(409,"Задание уже проверено другим руководителем.")
+  if decision=="reject":
+   # Deactivate the trainee account immediately; keep the record for audit and appeals.
+   c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved' AND role='Стажёр'",(row["user_id"],))
+   c.execute("UPDATE internship_tasks SET status='rejected',review_note=?,reviewed=?,reviewed_by=? WHERE user_id=? AND status='pending'",("Аккаунт закрыт: не пройдено задание «"+str(row["title"] or row["category"])+"». "+note,now(),actor["nickname"],row["user_id"]))
+  c.commit()
+ action="Задание стажировки зачтено" if decision=="approve" else "Стажёр исключён после отклонения задания"
+ audit(actor["nickname"],row["nickname"],action,str(row["category"])+" №"+str(row["task_no"])+((" · "+note) if note else ""))
+ vk_send(("Задание стажировки зачтено" if decision=="approve" else "Стажёр исключён из ОРЛС: не пройдено задание")+"\\nСотрудник: "+row["nickname"]+"\\nЗадание: "+str(row["title"] or row["category"])+" №"+str(row["task_no"])+"\\nПроверил: "+actor["nickname"]+(("\\nПричина: "+note) if note else ""))
+ return {"ok":True,"decision":decision,"account_removed":decision=="reject"}
+
 @app.post("/api/internship/section/{uid}/{category}/{decision}")
 def internship_section_decision(uid:int,category:str,decision:str,req:Request,note:str=Form("")):
  actor=require_user(req)
@@ -595,6 +619,24 @@ def admin_activity(req:Request):
  with connect() as c:
   rows=[dict(x) for x in c.execute("SELECT id,actor,target,action,details,created FROM audit ORDER BY id DESC LIMIT 200")]
  return {"items":rows,"count":len(rows)}
+@app.delete("/api/admin/activity")
+def clear_admin_activity(req:Request):
+ u=require_user(req)
+ if not is_owner(u):raise HTTPException(403,"Очищать журнал действий может только владелец.")
+ with connect() as c:
+  c.execute("DELETE FROM audit")
+  c.commit()
+ return {"ok":True}
+
+@app.delete("/api/admin/reprimands")
+def clear_admin_reprimands(req:Request):
+ u=require_user(req)
+ if not is_owner(u):raise HTTPException(403,"Очищать журнал выговоров может только владелец.")
+ with connect() as c:
+  c.execute("DELETE FROM reprimand_requests")
+  c.commit()
+ return {"ok":True}
+
 @app.get("/api/admin/backup")
 def admin_backup(req:Request):
  u=require_user(req)
