@@ -46,7 +46,7 @@ function invalidateAfterMutation(url){
 }
 async function requestJson(url,opts={}){
  const controller=new AbortController();
- const upload=typeof FormData!=='undefined'&&opts.body instanceof FormData;
+ const upload=typeof FormData!=='undefined'&&opts.body instanceof FormData&&[...opts.body.values()].some(value=>typeof File!=='undefined'&&value instanceof File);
  const timeout=setTimeout(()=>controller.abort(),upload?API_UPLOAD_TIMEOUT_MS:API_TIMEOUT_MS);
  try{
   const response=await fetch(url,{...opts,signal:controller.signal});
