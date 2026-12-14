@@ -509,34 +509,38 @@ def internship_section_decision(uid:int,category:str,decision:str,req:Request,no
  vk_send(("Критерий стажировки зачтён" if decision=="approve" else "Стажёр исключён из ОРЛС: критерий не пройден")+"\\nСотрудник: "+target["nickname"]+"\\nКритерий: "+category+"\\nРешение: "+actor["nickname"]+(("\\nПричина: "+note) if note else ""))
  return {"ok":True,"decision":decision,"category":category,"account_removed":decision=="reject"}
 @app.post("/api/internship/bundle/{uid}/{decision}")
-def internship_bundle_decision(uid:int,decision:str,req:Request):
+def internship_bundle_decision(uid:int,decision:str,req:Request,note:str=Form("")):
  actor=require_user(req)
  if not manager(actor):raise HTTPException(403,"Решение по стажировке доступно только начальнику и заместителю.")
  if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
+ note=note.strip()
+ if len(note)>500:raise HTTPException(400,"Причина не должна превышать 500 символов.")
+ if decision=="reject" and len(note)<3:raise HTTPException(400,"Укажите причину отклонения.")
  cfg=program_config()["sections"]
  expected={(x["name"],n) for x in cfg for n in range(1,x["count"]+1)}
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден или уже обработан.")
-  all_tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
-  tasks=[x for x in all_tasks if (x["category"],int(x["task_no"])) in expected]
+  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall() if (x["category"],int(x["task_no"])) in expected]
   found={(x["category"],int(x["task_no"])) for x in tasks}
-  if found!=expected:raise HTTPException(400,"Стажировка ещё не полностью отправлена.")
+  if found!=expected:raise HTTPException(400,"Стажировка отправлена не полностью. Нельзя вынести итоговый вердикт.")
+  if any(x["status"]!="pending" for x in tasks):raise HTTPException(409,"Часть заданий уже обработана. Обновите страницу.")
   if decision=="approve":
-   if any(x["status"]!="approved" for x in tasks):raise HTTPException(400,"Сначала руководитель должен зачесть каждый раздел стажировки.")
+   c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=? AND status='pending'",(now(),actor["nickname"],uid))
    changed=c.execute("UPDATE users SET role='Инструктор' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
    if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
-   for category,task_no in expected:c.execute("UPDATE internship_tasks SET reviewed=?,reviewed_by=? WHERE user_id=? AND category=? AND task_no=?",(now(),actor["nickname"],uid,category,task_no))
   else:
-   c.execute("UPDATE internship_tasks SET status='rejected',review_note='Комплект нужно исправить и отправить повторно.',reviewed=?,reviewed_by=? WHERE user_id=? AND status!='approved'",(now(),actor["nickname"],uid))
+   c.execute("UPDATE internship_tasks SET status='rejected',review_note=?,reviewed=?,reviewed_by=? WHERE user_id=? AND status='pending'",("Стажировка отклонена: "+note,now(),actor["nickname"],uid))
+   c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
   c.commit()
  if decision=="approve":
-  audit(actor["nickname"],target["nickname"],"Стажировка завершена","Все разделы зачтены; назначен инструктором")
+  audit(actor["nickname"],target["nickname"],"Стажировка завершена","Все критерии просмотрены и одобрены; назначен инструктором")
   vk_send("Стажировка завершена\\nСотрудник: "+target["nickname"]+"\\nНовая должность: Инструктор\\nРешение: "+actor["nickname"])
  else:
-  audit(actor["nickname"],target["nickname"],"Стажировка возвращена на исправление","Учётная запись сохранена")
-  vk_send("Стажировка возвращена на исправление\\nСотрудник: "+target["nickname"]+"\\nРешение: "+actor["nickname"])
- return {"ok":True,"decision":decision}
+  audit(actor["nickname"],target["nickname"],"Стажировка отклонена","Аккаунт закрыт. Причина: "+note)
+  vk_send("Стажировка отклонена\\nСотрудник: "+target["nickname"]+"\\nАккаунт закрыт\\nПричина: "+note+"\\nРешение: "+actor["nickname"])
+ return {"ok":True,"decision":decision,"role":"Инструктор" if decision=="approve" else None,"account_removed":decision=="reject"}
+
 
 @app.post("/api/internship/{task_id}/{decision}")
 def internship_review_legacy(task_id:int,decision:str,req:Request,note:str=Form("")):
@@ -680,14 +684,57 @@ def clear_admin_activity(req:Request):
   c.commit()
  return {"ok":True}
 
+def _delete_reprimand_rows(c,rows):
+ media_ids=[]
+ upload_names=[]
+ for row in rows:
+  try:photos=json.loads(row["photos"] or "[]")
+  except Exception:photos=[]
+  for path in photos:
+   if isinstance(path,str) and path.startswith("/media/"):
+    media_ids.append(path.rsplit("/",1)[-1])
+   elif isinstance(path,str) and path.startswith("/uploads/"):
+    upload_names.append(path.rsplit("/",1)[-1])
+ if rows:
+  ids=[int(row["id"]) for row in rows]
+  marks=",".join("?" for _ in ids)
+  c.execute("DELETE FROM reprimand_requests WHERE id IN ("+marks+")",ids)
+  if media_ids:
+   marks=",".join("?" for _ in media_ids)
+   c.execute("DELETE FROM media WHERE id IN ("+marks+")",media_ids)
+ return upload_names
+
+@app.delete("/api/admin/reprimands/{rid}")
+def delete_admin_reprimand(rid:int,req:Request):
+ u=require_user(req)
+ if not is_owner(u):raise HTTPException(403,"Удалять записи журнала выговоров может только владелец.")
+ with connect() as c:
+  row=c.execute("SELECT * FROM reprimand_requests WHERE id=?",(rid,)).fetchone()
+  if not row:raise HTTPException(404,"Запись журнала не найдена.")
+  upload_names=_delete_reprimand_rows(c,[dict(row)])
+  c.commit()
+ for name in upload_names:
+  if name and Path(name).name==name:
+   try:(UPLOADS/name).unlink(missing_ok=True)
+   except OSError:pass
+ audit(u["nickname"],"Журнал выговоров","Удалена запись","Заявка №"+str(rid))
+ return {"ok":True,"deleted_id":rid}
+
 @app.delete("/api/admin/reprimands")
 def clear_admin_reprimands(req:Request):
  u=require_user(req)
  if not is_owner(u):raise HTTPException(403,"Очищать журнал выговоров может только владелец.")
  with connect() as c:
-  c.execute("DELETE FROM reprimand_requests")
+  rows=[dict(x) for x in c.execute("SELECT * FROM reprimand_requests").fetchall()]
+  upload_names=_delete_reprimand_rows(c,rows)
   c.commit()
- return {"ok":True}
+ for name in upload_names:
+  if name and Path(name).name==name:
+   try:(UPLOADS/name).unlink(missing_ok=True)
+   except OSError:pass
+ audit(u["nickname"],"Журнал выговоров","Журнал очищен","Удалено записей: "+str(len(rows)))
+ return {"ok":True,"deleted":len(rows)}
+
 
 @app.get("/api/admin/backup")
 def admin_backup(req:Request):

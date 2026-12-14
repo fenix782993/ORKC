@@ -18,7 +18,7 @@ jobs:
       - run: python -c "import app; print('ORLS import OK')"
       - name: Verify critical API routes
         run: |
-          python -c 'import app; paths={r.path for r in app.app.routes}; required={"/api/admin/app/{aid}/{action}","/api/admin/user/{uid}/role","/api/internship/submit-bundle","/api/internship/bundle/{uid}/{decision}","/api/internship/section/{uid}/{category}/{decision}","/api/password","/vk/callback","/uploads/{filename}","/media/{media_id}"}; missing=required-paths; assert not missing, f"Missing routes: {missing}"; print("Critical routes OK")'
+          python -c 'import app; paths={r.path for r in app.app.routes}; required={"/api/admin/app/{aid}/{action}","/api/admin/user/{uid}/role","/api/internship/submit-bundle","/api/internship/bundle/{uid}/{decision}","/api/internship/section/{uid}/{category}/{decision}","/api/admin/reprimands/{rid}","/api/password","/vk/callback","/uploads/{filename}","/media/{media_id}"}; missing=required-paths; assert not missing, f"Missing routes: {missing}"; print("Critical routes OK")'
       - name: Install HTTP test client
         run: pip install httpx==0.28.1
       - name: Run application smoke tests

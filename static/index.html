@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#07111f"><title>AMAZING ONLINE — ОРЛС</title>
-<link rel="stylesheet" href="/static/style.css?v=fenix-internship-v6">
-<link rel="stylesheet" href="/static/premium.css?v=fenix-internship-v6">
+<link rel="stylesheet" href="/static/style.css?v=fenix-internship-v8">
+<link rel="stylesheet" href="/static/premium.css?v=fenix-internship-v8">
 <style>
 :root{--orls-a:#68baff;--orls-b:#8b7cff}
 .brand b{font-size:13px;letter-spacing:.11em}.brand small{max-width:190px;line-height:1.45;font-size:7px;letter-spacing:.1em}
@@ -50,6 +50,9 @@
 
 .review-trainee-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 2px;border-bottom:1px solid rgba(113,177,255,.14)}.review-trainee-meta{display:flex;flex-direction:column;gap:6px;min-width:0}.review-trainee-meta b{font-size:16px}.review-trainee-meta small{color:var(--muted,#9aa8c5);font-size:12px}.review-criteria-list{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.review-criterion-pill{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:190px;padding:14px 16px;border-radius:14px;border:1px solid rgba(137,164,255,.24);background:rgba(40,47,91,.42);color:inherit;text-align:left;cursor:pointer}.review-criterion-pill span{font-weight:800}.review-criterion-pill small{color:var(--muted,#9aa8c5)}.review-criterion-pill b{font-size:10px;letter-spacing:.04em;color:#dca7ff}.review-criterion-pill.active{border-color:#c13dc7;background:rgba(146,42,169,.2);box-shadow:0 0 0 1px rgba(193,61,199,.15)}.review-criterion-panel[hidden]{display:none}.review-criterion-panel{padding:16px 0;border-top:1px solid rgba(113,177,255,.16)}.review-criterion-panel h3{margin:0 0 6px}.review-criterion-panel .review-task-block h4{margin:0 0 12px}.review-criterion-panel .review-photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.review-criterion-panel .review-photo{display:block;overflow:hidden;border-radius:12px;border:1px solid rgba(137,164,255,.22);background:rgba(16,20,42,.5)}.review-criterion-panel .review-photo img{display:block;width:100%;height:180px;object-fit:contain;background:rgba(0,0,0,.28)}.review-criterion-panel .review-photo b{display:block;padding:8px;font-size:11px}
 @media(max-width:600px){.review-trainee-row{align-items:flex-start}.review-trainee-row .red-btn{flex:0 0 auto}.review-criterion-pill{min-width:100%;}}
+
+.review-wizard-steps{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 24px}.review-wizard-step{padding:8px 11px;border-radius:10px;background:rgba(80,99,145,.13);border:1px solid rgba(137,164,255,.16);font-size:11px;color:var(--muted,#9aa8c5)}.review-wizard-step.active{color:#fff;background:rgba(155,48,183,.2);border-color:#c13dc7}.review-wizard-step.done{color:#8ce6bd;border-color:rgba(56,198,142,.3)}.review-final-verdict{display:flex;flex-direction:column;gap:12px;margin-top:24px;padding:20px;border-radius:16px;border:1px solid rgba(193,61,199,.28);background:rgba(91,39,112,.12)}.review-final-verdict h3{margin:0}.review-final-verdict .red-btn,.review-final-verdict .ghost-btn{width:100%;min-height:46px}.review-final-verdict .muted{margin:0}.wizard-nav{display:flex;justify-content:space-between;gap:12px;margin-top:22px}
+@media(max-width:600px){.review-wizard-steps{display:grid;grid-template-columns:1fr 1fr}.review-final-verdict{padding:14px}.wizard-nav button{flex:1}}
 </style></head>
 <body>
 <div class="ambient a1"></div><div class="ambient a2"></div><div class="grain"></div>
@@ -81,5 +84,5 @@
  <button data-page="home">⌂<small>Главная</small></button><button data-page="internship">▤<small>Стажир.</small></button><button data-page="requests">✓<small>Заявки</small></button><button data-page="roster">♙<small>Состав</small></button><button data-page="profile">●<small>Личное дело</small></button>
 </div>
 <div class="modal hidden" id="authModal"><div class="modal-card"><button class="close" id="authClose" aria-label="Закрыть">×</button><div class="auth-brand"><div class="auth-mark">AO</div><div><b>AMAZING ONLINE</b><small>Отдел по работе с личным составом</small></div></div><h2 id="authTitle">ВХОД В СИСТЕМУ</h2><p class="muted" id="authHint">Введите данные для входа в личный кабинет.</p><div class="tabs"><button class="tab active" data-tab="login">Войти</button><button class="tab" data-tab="register">Регистрация</button></div><form id="authForm"><label>Игровой ник<input id="nickname" required minlength="3" maxlength="32" placeholder="Fenix_Dinero"></label><label id="maskLabel" class="hidden">Маска / игровой ID<input id="mask" maxlength="32" placeholder="Игровая маска" required></label><label id="rankLabel" class="hidden">Игровое звание<input id="rank" maxlength="60" placeholder="Например: младший сержант"></label><label id="positionLabel" class="hidden">Желаемая должность<select id="position"><option>Стажёр</option><option>Инструктор</option><option>Старший инструктор</option></select></label><label id="joinDateLabel" class="hidden">Дата вступления в организацию<input id="joinDate" type="date"></label><label>Пароль<input id="password" type="password" required minlength="8" maxlength="128" placeholder="Минимум 6 символов"></label><button class="red-btn full auth-submit" type="submit" id="authSubmit">ВОЙТИ</button><p id="authMsg" class="form-msg"></p></form></div></div>
-<script src="/static/app.js?v=fenix-internship-v6"></script>
+<script src="/static/app.js?v=fenix-internship-v8"></script>
 </body></html>

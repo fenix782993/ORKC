@@ -90,12 +90,7 @@ async def run_checks(tmp):
         review_queue = await owner.get("/api/internship")
         assert review_queue.status_code == 200
         assert len(review_queue.json()["review_queue"]) == 10
-        for section in sections:
-            decision = await owner.post(
-                f"/api/internship/section/{user_row['id']}/{section['name']}/approve",
-                data={"note": ""},
-            )
-            assert decision.status_code == 200, decision.text
+        # The reviewer walks through every criterion, but issues one final verdict only.
         promoted = await owner.post(f"/api/internship/bundle/{user_row['id']}/approve")
         assert promoted.status_code == 200, promoted.text
         after_promotion = await staff.get("/api/me")
