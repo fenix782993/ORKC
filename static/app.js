@@ -53,7 +53,7 @@ async function requestJson(url,opts={}){
   if(!response.ok)throw Error(data.detail||'Ошибка запроса ('+response.status+')');
   return data;
  }catch(error){
-  if(error.name==='AbortError')throw Error('Сервер не ответил за 15 секунд. Повторите действие.');
+  if(error.name==='AbortError')throw Error(upload?'Загрузка заняла больше 90 секунд. Проверьте соединение и повторите отправку.':'Сервер не ответил за 15 секунд. Повторите действие.');
   throw error;
  }finally{clearTimeout(timeout)}
 }
