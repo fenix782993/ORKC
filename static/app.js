@@ -9,32 +9,83 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=s=>{if(!s)return '—';try{return new Date(s).toLocaleDateString('ru-RU')}catch{return s}};
 const time=s=>{if(!s)return '—';try{return new Date(s).toLocaleString('ru-RU')}catch{return s}};
 function toast(s){let n=$('#toast');if(!n){n=document.createElement('div');n.id='toast';document.body.append(n)}n.textContent=s;n.classList.add('show');setTimeout(()=>n.classList.remove('show'),3200)}
-const apiCache=new Map(),apiPending=new Map();const API_CACHE_TTL=60000;
-async function api(url,opts={}){
- const method=(opts.method||'GET').toUpperCase(),key=url;
- if(method==='GET'){
-  const hit=apiCache.get(key);
-  if(hit){
-   if(Date.now()-hit.time<API_CACHE_TTL)return hit.data;
-   if(!apiPending.has(key))refreshApi(key).catch(()=>{});
-   return hit.data;
-  }
-  if(apiPending.has(key))return apiPending.get(key);
-  return refreshApi(key);
+const apiCache=new Map(),apiPending=new Map(),apiEpoch=new Map();
+const API_CACHE_TTL=45000,API_TIMEOUT_MS=15000,API_UPLOAD_TIMEOUT_MS=90000;
+const API_CACHE_KEYS={
+ '/api/session':['/api/session'],
+ '/api/roster':['/api/roster','/api/admin'],
+ '/api/admin':['/api/admin','/api/roster'],
+ '/api/internship':['/api/internship','/api/admin'],
+ '/api/program':['/api/program'],
+ '/api/handbook':['/api/handbook'],
+ '/api/reprimands':['/api/reprimands']
+};
+function invalidateApi(url){
+ const keys=API_CACHE_KEYS[url]||[];
+ for(const key of keys)apiCache.delete(key);
+}
+function invalidateKeys(keys){
+ for(const key of keys){
+  apiCache.delete(key);
+  apiEpoch.set(key,(apiEpoch.get(key)||0)+1);
+  apiPending.delete(key);
  }
- const r=await fetch(url,opts);let d={};try{d=await r.json()}catch{}
- if(!r.ok)throw Error(d.detail||'Ошибка запроса');
- apiCache.clear();return d;
+}
+function invalidateAfterMutation(url){
+ const rules=[
+  [/^\/api\/(?:login|logout|register|avatar)(?:\/|$)/,['/api/session','/api/me','/api/roster','/api/admin']],
+  [/^\/api\/(?:admin|internship)(?:\/|$)/,['/api/admin','/api/roster','/api/internship','/api/me']],
+  [/^\/api\/reprimands(?:\/|$)/,['/api/reprimands']],
+  [/^\/api\/handbook(?:\/|$)/,['/api/handbook']],
+  [/^\/api\/program(?:\/|$)/,['/api/program','/api/internship']]
+ ];
+ for(const [pattern,keys] of rules){
+  if(pattern.test(url)){invalidateKeys(keys);return}
+ }
+ invalidateKeys([url]);
+}
+async function requestJson(url,opts={}){
+ const controller=new AbortController();
+ const upload=typeof FormData!=='undefined'&&opts.body instanceof FormData&&[...opts.body.values()].some(value=>typeof File!=='undefined'&&value instanceof File);
+ const timeout=setTimeout(()=>controller.abort(),upload?API_UPLOAD_TIMEOUT_MS:API_TIMEOUT_MS);
+ try{
+  const response=await fetch(url,{...opts,signal:controller.signal});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(data.detail||'Ошибка запроса ('+response.status+')');
+  return data;
+ }catch(error){
+  if(error.name==='AbortError')throw Error(upload?'Загрузка заняла больше 90 секунд. Проверьте соединение и повторите отправку.':'Сервер не ответил за 15 секунд. Повторите действие.');
+  throw error;
+ }finally{clearTimeout(timeout)}
+}
+async function api(url,opts={}){
+ const method=(opts.method||'GET').toUpperCase();
+ if(method==='GET'){
+  const hit=apiCache.get(url);
+  if(hit&&Date.now()-hit.time<API_CACHE_TTL)return hit.data;
+  if(apiPending.has(url))return apiPending.get(url);
+  return refreshApi(url);
+ }
+ const result=await requestJson(url,opts);
+ invalidateAfterMutation(url);
+ return result;
 }
 function refreshApi(url){
- const task=(async()=>{const r=await fetch(url,{cache:'no-store'});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.detail||'Ошибка запроса');apiCache.set(url,{time:Date.now(),data:d});return d})().finally(()=>apiPending.delete(url));
- apiPending.set(url,task);return task;
+ if(apiPending.has(url))return apiPending.get(url);
+ const version=apiEpoch.get(url)||0;
+ let task;
+ task=requestJson(url,{cache:'no-store'}).then(data=>{
+  if((apiEpoch.get(url)||0)===version)apiCache.set(url,{time:Date.now(),data});
+  return data;
+ }).finally(()=>{if(apiPending.get(url)===task)apiPending.delete(url)});
+ apiPending.set(url,task);
+ return task;
 }
 function prefetchAppData(){
  if(!user||user.status!=='approved')return;
  const urls=['/api/roster'];
  if(isManager())urls.push('/api/admin');
- if(user.role==='Стажёр'||user.role==='Инструктор'||user.role==='Старший инструктор'||isManager())urls.push('/api/internship');
+ if(user.role==='Стажёр'||isManager())urls.push('/api/internship');
  urls.forEach(url=>refreshApi(url).catch(()=>{}));
 }
 function formData(o){const f=new FormData();Object.entries(o).forEach(([k,v])=>f.append(k,v));return f}
@@ -42,19 +93,23 @@ function authOpen(mode='login'){$('#authModal').classList.remove('hidden');docum
 function authClose(){$('#authModal').classList.add('hidden');document.body.classList.remove('auth-lock')}
 function setAuthMode(mode){$$('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===mode));$('#authTitle').textContent=mode==='login'?'ВХОД В СИСТЕМУ':'ЗАЯВКА В ОТДЕЛ';$('#authHint').textContent=mode==='login'?'Введите данные для входа в личный кабинет.':'Заполните данные для подачи заявки в ОРЛС.';$('#maskLabel').classList.toggle('hidden',mode!=='register');$('#rankLabel').classList.toggle('hidden',mode!=='register');$('#rank').required=mode==='register';$('#positionLabel').classList.toggle('hidden',mode!=='register');$('#joinDateLabel').classList.toggle('hidden',mode!=='register'||$('#position').value!=='Стажёр');$('#mask').required=mode==='register';$('#position').required=mode==='register';$('#joinDate').required=mode==='register'&&$('#position').value==='Стажёр';$('#authSubmit').textContent=mode==='login'?'ВОЙТИ':'ОТПРАВИТЬ ЗАЯВКУ';$('#authMsg').textContent='';$('#authForm').dataset.mode=mode}
 function modalBind(){$('#authOpen').onclick=()=>user?navPage('profile'):authOpen('login');$('#mobileAuth').onclick=()=>user?navPage('profile'):authOpen('login');$('#authClose').onclick=authClose;$('#authModal').onclick=e=>{if(e.target.id==='authModal')authClose()};$$('[data-tab]').forEach(x=>x.onclick=()=>setAuthMode(x.dataset.tab));$('#position').onchange=()=>{const trainee=$('#position').value==='Стажёр';$('#joinDateLabel').classList.toggle('hidden',$('#authForm').dataset.mode!=='register'||!trainee);$('#joinDate').required=$('#authForm').dataset.mode==='register'&&trainee};$('#authForm').onsubmit=async e=>{e.preventDefault();const mode=e.target.dataset.mode;const msg=$('#authMsg');msg.textContent='';try{if(mode==='login'){await api('/api/login',{method:'POST',body:formData({nickname:$('#nickname').value,password:$('#password').value})})}else{await api('/api/register',{method:'POST',body:formData({nickname:$('#nickname').value,password:$('#password').value,game_mask:$('#mask').value,rank:$('#rank').value||'Не указано',requested_role:$('#position').value,join_date:$('#position').value==='Стажёр'?$('#joinDate').value:''})})}authClose();await boot()}catch(x){msg.textContent=x.message}}}
-function avatarHtml(person,extra=''){const name=person?.nickname||'A';const src=person?.avatar;return `<span class="avatar ${extra}">${src?`<img src="${esc(src)}" alt="${esc(name)}" loading="eager" decoding="async" onerror="this.remove()">`:esc(name[0].toUpperCase())}</span>`}
+function avatarHtml(person,extra=''){const name=person?.nickname||'A';const src=person?.avatar;return `<span class="avatar ${extra}">${src?`<img src="${esc(src)}" alt="${esc(name)}" loading="lazy" decoding="async" onerror="this.remove()">`:esc(name[0].toUpperCase())}</span>`}
 function shell(tag,title,desc,content){return `<div class="page"><section class="reference-head"><div><span class="section-tag">${tag}</span><h1>${title}</h1><p>${desc}</p></div><div class="reference-head-user">${avatarHtml(user||{nickname:'Гость'})}<div><b>${esc(user?.nickname||'Гость')}</b><small>${esc(user?.role||'Не авторизован')}</small></div></div></section>${content}</div>`}
 function setNav(){const logged=!!user&&user.status==='approved';$$('.staff-only').forEach(x=>{const p=x.dataset.page;const denied=!logged||(p==='requests'&&!isManager())||(p==='reviews'&&!canReview())||(p==='internship'&&user?.role!=='Стажёр'&&!isManager());x.classList.toggle('hidden',denied)});$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===currentPage));const topAvatar=$('#topUser .avatar');if(topAvatar){topAvatar.outerHTML=avatarHtml(user||{nickname:'Гость'});}$('#topUserName').textContent=user?.nickname||'Гость';$('#topUserRole').textContent=user?(isOwner()?'Владелец · Заместитель начальника':user.role):'Вход не выполнен';$('#authOpen span').textContent=user?'Аккаунт':'Войти'}
 async function navPage(p){if(!p)return;if(!user||user.status!=='approved'){if(p==='home'){renderHome()}else authOpen('login');return}if(p===currentPage)return;currentPage=p;$('#sidebar').classList.remove('open');setNav();if(['internship','roster','requests','reviews','handbook','reprimands'].includes(p))$('#app').innerHTML='<div class="page page-loading"><div class="loading-line"></div><div class="loading-card"></div><div class="loading-card short"></div><span>Загружаем раздел…</span></div>';await renderPage();setNav()}
 function bindNav(){$('#mobileMenu').onclick=()=>$('#sidebar').classList.toggle('open');$('#topUser').onclick=()=>navPage('profile');$('#mobileAuth').onclick=()=>user?navPage('profile'):authOpen('login');document.addEventListener('click',e=>{const el=e.target.closest('[data-page],[data-go]');if(!el)return;const p=el.dataset.page||el.dataset.go;if(!p)return;e.preventDefault();navPage(p)},true);document.addEventListener('keydown',e=>{if(e.key==='Escape'){authClose();$('#sidebar').classList.remove('open')}})}
-async function boot(){try{const d=await api('/api/session');user=d.user;owner=!!d.owner;if(user?.status==='pending'){setNav();pendingPage();return}if(user?.status!=='approved')user=null;setNav();if(!user){renderHome();authOpen('register');return}prefetchAppData();await renderPage()}catch(e){renderHome()}}
+async function boot(){try{const d=await api('/api/session');user=d.user;owner=!!d.owner;if(user?.status==='pending'){setNav();pendingPage();return}if(user&&user.status!=='approved'){setNav();closedPage(user.status);return}setNav();if(!user){renderHome();authOpen('register');return}prefetchAppData();await renderPage()}catch(e){renderHome()}}
 function renderHome(){currentPage='home';setNav();if(!user){$('#app').innerHTML=shell('AMAZING ONLINE / ОРЛС','Отдел по работе с личным составом','Единая система управления персоналом и стажировкой.',`<div class="reference-stats"><button class="reference-stat" id="loginCard"><i>◉</i><div><small>ЛИЧНЫЙ КАБИНЕТ</small><b>Войти</b><em>Для сотрудников отдела</em></div></button><button class="reference-stat" id="registerCard"><i>＋</i><div><small>ВСТУПЛЕНИЕ</small><b>Подать заявку</b><em>Регистрация в отделе</em></div></button></div><div class="panel pad"><div class="training-intro"><div class="training-icon">◈</div><h3>AMAZING ONLINE</h3><p>ОТДЕЛ ПО РАБОТЕ С ЛИЧНЫМ СОСТАВОМ. Учёт сотрудников, заявок и прохождения стажировки.</p><button class="red-btn" id="joinNow">ПОДАТЬ ЗАЯВКУ</button></div></div>`);['loginCard'].forEach(id=>$('#'+id).onclick=()=>authOpen('login'));['registerCard','joinNow'].forEach(id=>$('#'+id).onclick=()=>authOpen('register'));return}
 let content=`<section class="reference-stats"><button class="reference-stat" data-go="roster"><i>♙</i><div><small>СОСТАВ</small><b id="statStaff">—</b><em>Сотрудники отдела</em></div></button><button class="reference-stat" data-go="requests"><i>⌁</i><div><small>ЗАЯВКИ</small><b id="statApps">—</b><em>Ожидают решения</em></div></button><button class="reference-stat" data-go="reviews"><i>✓</i><div><small>РАБОТЫ СТАЖЁРОВ</small><b id="statReviews">—</b><em>На проверке</em></div></button><button class="reference-stat" data-go="internship"><i>▤</i><div><small>МОЯ СТАЖИРОВКА</small><b id="statInternship">—</b><em>Выполнение программы</em></div></button></section><section class="reference-top-grid"><div class="panel pad"><div class="ref-title"><h3>Профиль сотрудника</h3><button class="btn" data-go="profile">Открыть</button></div><div class="profile-ref-body">${avatarHtml(user,"profile-avatar")}<div><h3>${esc(user.nickname)}</h3><p>Игровая маска: ${esc(user.game_mask)}</p><div class="profile-chips"><span>${esc(isOwner()?'Владелец · Заместитель начальника':user.role)}</span><span>Дата вступления: ${date(user.join_date)}</span></div></div></div></div><div class="panel pad"><div class="ref-title"><h3>Программа стажировки</h3><button class="btn" data-go="internship">Открыть</button></div><div class="attention-list"><button data-go="internship"><span>5 базовых экзаменов</span><b>›</b></button><button data-go="internship"><span>3 лекции</span><b>›</b></button><button data-go="internship"><span>2 практики задержания</span><b>›</b></button></div></div></section>`;
 $('#app').innerHTML=shell('AMAZING ONLINE / ОРЛС','Добро пожаловать, '+esc(user.nickname),'Система управления личным составом.',content);
 document.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>navPage(x.dataset.go));document.querySelectorAll('[data-go="internship"]').forEach(x=>x.classList.toggle('hidden',user.role!=='Стажёр'));
-Promise.allSettled([api('/api/roster'),api('/api/admin'),api('/api/internship')]).then(rs=>{const people=rs[0].status==='fulfilled'?rs[0].value.people:[];$('#statStaff').textContent=people.filter(x=>x.status==='approved').length;if(rs[1].status==='fulfilled')$('#statApps').textContent=rs[1].value.apps.length;if(rs[2].status==='fulfilled'){$('#statInternship').textContent=Object.values(rs[2].value.progress).reduce((n,x)=>n+x.approved,0)+'/10';$('#statReviews').textContent=rs[2].value.review_queue?.length||0}});
+document.querySelectorAll('[data-go="requests"],[data-go="reviews"]').forEach(x=>x.classList.toggle('hidden',!isManager()));
+const adminRequest=isManager()?api('/api/admin'):Promise.resolve(null);
+const internshipRequest=(user.role==='Стажёр'||isManager())?api('/api/internship'):Promise.resolve(null);
+Promise.allSettled([api('/api/roster'),adminRequest,internshipRequest]).then(rs=>{const people=rs[0].status==='fulfilled'?rs[0].value.people:[];$('#statStaff').textContent=people.filter(x=>x.status==='approved').length;if(rs[1].status==='fulfilled'&&rs[1].value)$('#statApps').textContent=rs[1].value.apps.length;if(rs[2].status==='fulfilled'&&rs[2].value){const progress=Object.values(rs[2].value.progress||{});$('#statInternship').textContent=progress.reduce((n,x)=>n+x.approved,0)+'/'+progress.reduce((n,x)=>n+x.total,0);$('#statReviews').textContent=rs[2].value.review_queue?.length||0}});
 }
 function pendingPage(){$('#app').innerHTML=shell('ЗАЯВКА / ОРЛС','Заявка принята','Ожидайте решения руководства.',`<div class="panel pad training-result"><div class="training-icon">◷</div><h2>Заявка отправлена на рассмотрение</h2><p>После одобрения руководством станет доступен личный кабинет AMAZING ONLINE.</p><button class="ghost-btn" id="logoutBtn">Выйти</button></div>`);$('#logoutBtn').onclick=async()=>{await api('/api/logout',{method:'POST'});user=null;renderHome()}}
+function closedPage(status){const rejected=status==='rejected';$('#app').innerHTML=shell('СТАТУС УЧЁТНОЙ ЗАПИСИ','Доступ закрыт',rejected?'Заявка на вступление отклонена.':'Учётная запись больше не состоит в отделе.',`<div class="panel pad training-result"><div class="training-icon">⌁</div><h2>${rejected?'Заявка отклонена':'Доступ к порталу прекращён'}</h2><p>Если считаете это ошибкой, обратитесь к начальнику или заместителю ОРЛС.</p><button class="ghost-btn" id="logoutBtn">Выйти из аккаунта</button></div>`);$('#logoutBtn').onclick=async()=>{await api('/api/logout',{method:'POST'});user=null;owner=false;renderHome()}}
 
 function handbookHtml(raw){
  const lines=String(raw||'').split(/\r?\n/);let html='',list='';
@@ -149,7 +204,7 @@ async function personDossier(id){const p=rosterData.find(x=>String(x.id)===Strin
 async function renderRequests(){if(!isManager()){toast('Раздел доступен руководству');return navPage('home')}try{const d=await api('/api/admin');if(currentPage!=='requests')return;const apps=d.apps.map(a=>`<div class="request-row"><div><b>${esc(a.nickname)}</b><small>Маска: ${esc(a.game_mask)} · Запрошено: ${esc(a.requested_role)}</small><small>Дата вступления: ${date(a.join_date)}</small><small>Заявка создана: ${time(a.created)}</small></div><div class="actions"><button class="red-btn" onclick="decideApp(${a.id},'approve')">ОДОБРИТЬ</button><button class="ghost-btn" onclick="decideApp(${a.id},'reject')">ОТКЛОНИТЬ</button></div></div>`).join('');$('#app').innerHTML=shell('ПРИЁМ / ЗАЯВКИ','Заявки сотрудников','Рассмотрение заявок и принятие в состав.',`<div class="panel pad"><div class="section-head"><h2>Новые заявки</h2><div class="actions"><span class="badge">${d.apps.length} ожидают</span><button class="ghost-btn" data-go="reviews">ПРОВЕРКА СТАЖИРОВКИ →</button></div></div>${apps||'<div class="empty">Ожидающих заявок нет.</div>'}</div>`)}catch(e){toast(e.message)}}
 async function decideApp(id,action){try{await api('/api/admin/app/'+id+'/'+action,{method:'POST'});toast(action==='approve'?'Заявка одобрена':'Заявка отклонена');renderRequests()}catch(e){toast(e.message)}}
 function renderStructure(){const roles=[['Начальник отдела','Руководство отдела'],['Заместитель начальника','Заместитель руководителя'],['Старший инструктор','Старший инструкторский состав'],['Инструктор','Инструкторский состав'],['Стажёр','Проходит программу подготовки']];$('#app').innerHTML=shell('ПОДРАЗДЕЛЕНИЕ / СТРУКТУРА','Структура отдела','Распределение должностей и функциональных направлений.',`<div class="org-tree"><div class="org-root"><div class="org-node"><span>◈</span><b>НАЧАЛЬНИК ОТДЕЛА</b><small>Руководство AMAZING ONLINE</small></div></div><div class="org-branches">${roles.slice(1).map((r,i)=>`<div class="org-group"><div class="org-title">${r[0]}</div><p class="muted">${r[1]}</p></div>`).join('')}</div></div>`)}
-function renderProfile(){const u=user;$('#app').innerHTML=shell('ЛИЧНЫЙ КАБИНЕТ / ПРОФИЛЬ','Личное дело',esc(u.nickname),`<div class="panel pad"><div class="profile-ref-body">${avatarHtml(u,"profile-avatar")}<div><h2>${esc(u.nickname)}</h2><span class="badge ok">${esc(isOwner()?'Владелец · Заместитель начальника':u.role)}</span><p>Маска: ${esc(u.game_mask)}</p><p>Дата вступления: ${date(u.join_date)}</p><p>В системе с: ${date(u.created)}</p></div></div><div class="actions"><button class="ghost-btn" id="logout">ВЫЙТИ ИЗ АККАУНТА</button></div></div>`);$('#logout').onclick=async()=>{await api('/api/logout',{method:'POST'});user=null;owner=false;boot()}}
+function renderProfile(){const u=user;$('#app').innerHTML=shell('ЛИЧНЫЙ КАБИНЕТ / ПРОФИЛЬ','Личное дело',esc(u.nickname),`<div class="panel pad"><div class="profile-ref-body">${avatarHtml(u,"profile-avatar")}<div><h2>${esc(u.nickname)}</h2><span class="badge ok">${esc(isOwner()?'Владелец · Заместитель начальника':u.role)}</span><p>Маска: ${esc(u.game_mask)}</p><p>Дата вступления: ${date(u.join_date)}</p><p>В системе с: ${date(u.created)}</p></div></div><form id="avatarForm" class="avatar-upload"><label>Изменить аватар <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label><small class="muted">PNG, JPG, WEBP или GIF · до 3 МБ</small><button class="ghost-btn" type="submit">ЗАГРУЗИТЬ АВАТАР</button></form><form id="passwordForm" class="avatar-upload"><label>Текущий пароль<input class="input" type="password" name="current_password" required autocomplete="current-password" maxlength="128"></label><label>Новый пароль<input class="input" type="password" name="new_password" required minlength="8" maxlength="128" autocomplete="new-password"></label><button class="ghost-btn" type="submit">ИЗМЕНИТЬ ПАРОЛЬ</button></form><div class="actions"><button class="ghost-btn" id="logout">ВЫЙТИ ИЗ АККАУНТА</button></div></div>`);$('#avatarForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button[type="submit"]');b.disabled=true;try{const d=await api('/api/avatar',{method:'POST',body:new FormData(e.target)});user.avatar=d.avatar;toast('Аватар обновлён');renderProfile();setNav()}catch(x){toast(x.message);b.disabled=false}};$('#passwordForm').onsubmit=async e=>{e.preventDefault();const form=e.target;const button=form.querySelector('button[type="submit"]');button.disabled=true;try{await api('/api/password',{method:'POST',body:new FormData(form)});form.reset();toast('Пароль успешно изменён')}catch(x){toast(x.message)}finally{button.disabled=false}};$('#logout').onclick=async()=>{await api('/api/logout',{method:'POST'});user=null;owner=false;boot()}}
 
 
 /* Apply a clear, consistent icon to every dynamically rendered action. */

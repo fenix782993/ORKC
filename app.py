@@ -8,9 +8,10 @@ from psycopg.errors import UniqueViolation
 from fastapi import FastAPI,Request,Form,UploadFile,File,HTTPException
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 logging.basicConfig(level=logging.INFO); log=logging.getLogger("orls")
-ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(STATIC/"uploads")))
+ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD_DIR",str(ROOT/"data"/"uploads")))
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
@@ -35,8 +36,25 @@ TOKEN=os.getenv("VK_GROUP_TOKEN",""); PEER=os.getenv("VK_PEER_ID",""); VK_CONFIR
 VK_ADMIN_IDS={x.strip() for x in os.getenv("VK_ADMIN_IDS","").split(",") if x.strip()}
 
 DEFAULT_HANDBOOK = "{\"Базовый экзамен\":\"Рекомендуемые вопросы для сдачи базового экзамена.\\n\\nПравила принятия Б/Э для ОРЛС:\\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т. д.\\n2. На полный и чёткий ответ даётся 1 минута. Ответ дольше минуты засчитывается как ошибка.\\n3. Если рядовой покидает область — Б/Э не сдан.\\n4. Обязательно задать все вопросы ниже.\\n5. БЭ проводится не менее 7 минут.\\n\\nВОПРОСЫ И ОТВЕТЫ\\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\\n3. Если при личном досмотре найдено 4 грамма мятной пудры, к какой мере ответственности привлечёте? Ответ: 15.1 КоАП РФ.\\n4. Если гражданин публично клевещет на другого гражданина, какая мера ответственности предусмотрена и кто может привлечь? Ответ: 14.2 КоАП; третье лицо (другой сотрудник правоохранительного органа) или суд.\\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность предусмотрена? Ответ: 43 УК.\\n6. Может ли сотрудник полиции задержать человека, подозреваемого в преступлении, и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\\n7. Если человек некультурно выражается в общественном месте, какая ответственность? Ответ: при грубом нарушении общественного порядка — 17 УК; при негрубом — 17.1 КоАП.\\n8. Если человек зайдёт на территорию служебной парковки УМВД, каковы ваши действия?\\n9. Если сотрудник уснёт в строю, по истечении какого времени он привлекается к дисциплинарной ответственности и по какой статье ВУ? Ответ: не менее 3 минут, 3.9 ВУ.\\n10. Если сотрудник полиции выпрашивает повышение или одобрение рапорта, будет ли ответственность и по какой статье ВУ? Ответ: да, 3.17 ВУ.\\n11. Если задержанный ведёт себя неадекватно, на каком основании наденете на него мешок? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\\n13. Если при личном досмотре найден пистолет TT, каковы дальнейшие действия? Ответ: задержать по причине 19 УК.\\n14. Что будет, если припарковать личное авто, не внесённое в реестр служебного транспорта, на АП УМВД, и по какой статье ВУ? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\\n15. Какая мера ответственности за слежку за военнослужащими УФСБ и по какой статье ФП? Ответ: выговор за 29 ФП.\\n16. При нарушении субординации какая мера ответственности и по какой статье ВУ или ФП? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\\n17. Если задержанный спросит о конституционных правах, что вы ему назовёте?\\n18. Если человек носит оружие в открытом виде, к какой ответственности привлекается? Ответ: 17.6 КоАП.\\n19. На каком основании проводится личный досмотр задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\",\"Система повышения\":\"СИСТЕМА ПОВЫШЕНИЯ ДЛЯ СОТРУДНИКОВ ОРЛС\\n\\nСтажёр → Инструктор:\\n• Провести 5 БЭ.\\n• Провести 3 лекции рядовому составу.\\n• Провести 2 практики задержания.\\n\\nПрапорщик → Младший лейтенант:\\n• Принять 3 БЭ.\\n• Провести 5 лекций рядовому составу.\\n• Провести 5 лекций составу ОБ ППСП.\\n• Провести 2 тренировки составу ОБ ППСП.\\n• Принять 3 практики задержания.\\n\\nМладший лейтенант → Лейтенант:\\n• Принять 5 БЭ.\\n• Провести 8 лекций рядовому составу.\\n• Провести 7 лекций составу ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики задержания.\\n\\nЛейтенант → Старший лейтенант:\\n• Принять 7 БЭ.\\n• Провести 11 лекций рядовому составу.\\n• Провести 9 лекций составу ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик задержания.\\n\\nСтарший лейтенант → Капитан:\\n• Принять 10 БЭ.\\n• Провести 14 лекций рядовому составу.\\n• Провести 12 лекций составу ОБ ППСП.\\n• Провести 8 тренировок составу ОБ ППСП.\\n• Принять 7 практик задержания.\\n\\nКапитан → Майор:\\n• 150 фиксаций общей работы.\\n\\nМайор → Подполковник:\\n• 250 фиксаций общей работы.\",\"Снятие внутреннего выговора\":\"КРИТЕРИИ СНЯТИЯ ВНУТРЕННЕГО ВЫГОВОРА\\n\\nОбщие правила:\\n• На снятие выговора даётся 5 суток.\\n• Если выговор не снят в срок, сотрудник исключается из отдела.\\n• Сотрудник подаёт заявку на сайте: указывает звание, пояснение и прикладывает скриншоты. Решение принимает начальник или заместитель.\\n\\nИнструкторы и стажёры:\\n• Провести 5 БЭ.\\n• Прочитать 7 лекций рядовому составу.\\n• Прочитать 7 лекций ОБ ППСП.\\n• Провести 6 тренировок составу ОБ ППСП.\\n• Принять 5 практик у рядовых.\\n\\nСтаршие инструкторы:\\n• Провести 4 БЭ.\\n• Прочитать 6 лекций рядовому составу.\\n• Прочитать 6 лекций ОБ ППСП.\\n• Провести 4 тренировки составу ОБ ППСП.\\n• Принять 4 практики у рядовых.\\n• Проверить 15 рапортов.\\n\\nЗаместители начальника:\\n• Проверить 15 рапортов.\\n• Провести 3 тренировки личному составу ОРЛС.\\n• Провести 3 лекции личному составу ОРЛС.\\n• Провести 3 набора в ОРЛС.\",\"Лекции\":\"РАЗДЕЛ ЛЕКЦИЙ\\n\\nФайл с полными текстами лекций в текущем наборе файлов не обнаружен. Пока раздел создан отдельно, чтобы начальник или заместитель могли добавить и сохранить материалы. Пришлите файл с лекциями — я перенесу сюда полный текст, разбив его на отдельные занятия.\"}"
+SESSION_SECRET=os.getenv("SESSION_SECRET","").strip()
+IS_PRODUCTION=bool(os.getenv("RENDER")) or os.getenv("ENVIRONMENT","").strip().lower() in ("production","prod")
+if IS_PRODUCTION and (len(SESSION_SECRET)<32 or SESSION_SECRET.lower().startswith(("replace-with","change-me","your-secret"))):
+ raise RuntimeError("Set a unique SESSION_SECRET of at least 32 characters before production startup.")
+if not SESSION_SECRET:
+ SESSION_SECRET=secrets.token_urlsafe(48)
+ log.warning("SESSION_SECRET is temporary: configure a persistent secret before production.")
 app=FastAPI(title="AMAZING ONLINE — ОРЛС")
-app.add_middleware(SessionMiddleware,secret_key=os.getenv("SESSION_SECRET") or "orls-dev-session-secret-change-in-render",max_age=60*60*24*30,https_only=os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+app.add_middleware(SessionMiddleware,secret_key=SESSION_SECRET,max_age=60*60*24*30,https_only=IS_PRODUCTION or os.getenv("COOKIE_SECURE","0")=="1",same_site="lax")
+@app.middleware("http")
+async def security_headers(req:Request,call_next):
+ response=await call_next(req)
+ response.headers.setdefault("X-Content-Type-Options","nosniff")
+ response.headers.setdefault("X-Frame-Options","DENY")
+ response.headers.setdefault("Referrer-Policy","strict-origin-when-cross-origin")
+ response.headers.setdefault("Permissions-Policy","camera=(), microphone=(), geolocation=()")
+ response.headers.setdefault("X-Robots-Tag","noindex, nofollow, noarchive")
+ if req.url.path.startswith("/api/"):response.headers.setdefault("Cache-Control","no-store")
+ return response
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
 def now():return datetime.now(timezone.utc).isoformat()
@@ -54,15 +72,32 @@ class PgCompat:
    if typ is None:self.conn.commit()
    else:self.conn.rollback()
   finally:self.conn.close()
+class SQLiteConnection(sqlite3.Connection):
+ def __exit__(self,exc_type,exc_value,traceback):
+  try:
+   return super().__exit__(exc_type,exc_value,traceback)
+  finally:
+   self.close()
 def connect():
  if DATABASE_URL:return PgCompat(psycopg.connect(DATABASE_URL,connect_timeout=8,row_factory=dict_row,prepare_threshold=None))
- c=sqlite3.connect(DB,timeout=20);c.row_factory=sqlite3.Row;return c
+ Path(DB).parent.mkdir(parents=True,exist_ok=True)
+ c=sqlite3.connect(DB,timeout=20,factory=SQLiteConnection)
+ c.row_factory=sqlite3.Row
+ c.execute("PRAGMA foreign_keys=ON")
+ c.execute("PRAGMA busy_timeout=20000")
+ return c
 def password_hash(p):
  s=secrets.token_bytes(16);return s.hex()+"$"+hashlib.pbkdf2_hmac("sha256",p.encode(),s,310000).hex()
 def password_ok(p,s):
  try:
   a,b=s.split("$");return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256",p.encode(),bytes.fromhex(a),310000).hex(),b)
  except Exception:return False
+def valid_image(data,mime):
+ if mime=="image/jpeg":return data.startswith(b"\xff\xd8\xff")
+ if mime=="image/png":return data.startswith(b"\x89PNG\r\n\x1a\n")
+ if mime=="image/gif":return data.startswith((b"GIF87a",b"GIF89a"))
+ if mime=="image/webp":return len(data)>=12 and data[:4]==b"RIFF" and data[8:12]==b"WEBP"
+ return False
 def audit(actor,target,action,details=""):
  with connect() as c:c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",(actor,target,action,details,now()));c.commit()
 def vk_send(message,keyboard=None):
@@ -88,7 +123,10 @@ def init():
    CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
    CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    ALTER TABLE users ADD COLUMN IF NOT EXISTS join_date TEXT;
    ALTER TABLE users ADD COLUMN IF NOT EXISTS rank TEXT;
    """)
@@ -99,6 +137,17 @@ def init():
    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
    CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
+   """)
+   c.execute("PRAGMA journal_mode=WAL")
+   c.executescript("""
+   CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
+   CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
+   CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
+   CREATE INDEX IF NOT EXISTS idx_tasks_user_category_task ON internship_tasks(user_id,category,task_no);
+   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_created ON reprimand_requests(id DESC);
+   CREATE INDEX IF NOT EXISTS idx_reprimands_status ON reprimand_requests(status,id DESC);
    """)
    try:c.execute("ALTER TABLE users ADD COLUMN join_date TEXT")
    except sqlite3.OperationalError:pass
@@ -130,17 +179,18 @@ def require_user(req):
  return u
 def progress(uid,config=None):
  sections=(config or program_config())["sections"]
- with connect() as c:rows=c.execute("SELECT category,status FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
+ with connect() as c:rows=c.execute("SELECT category,status,task_no FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
  out={x["name"]:{"approved":0,"total":x["count"]} for x in sections}
  for r in rows:
-  if r["category"] in out and r["status"]=="approved" and int(r.get("task_no") or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
+  if r["category"] in out and r["status"]=="approved" and 1<=int(r["task_no"] or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
  for item in out.values():item["approved"]=min(item["approved"],item["total"])
  return out
 def decide(aid,decision,actor):
  with connect() as c:
   a=c.execute("SELECT a.*,u.id uid,u.nickname,u.requested_role FROM applications a JOIN users u ON u.id=a.user_id WHERE a.id=?",(aid,)).fetchone()
   if not a or a["status"]!="pending":raise HTTPException(404,"Заявка уже обработана.")
-  c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",now(),actor,aid))
+  changed=c.execute("UPDATE applications SET status=?,decided=?,decided_by=? WHERE id=? AND status='pending'",("approved" if decision=="approve" else "rejected",now(),actor,aid))
+  if changed.rowcount!=1:raise HTTPException(409,"Заявка уже обработана другим руководителем.")
   c.execute("UPDATE users SET status=?,role=? WHERE id=?",("approved" if decision=="approve" else "rejected",a["requested_role"] if decision=="approve" else "Стажёр",a["uid"]));c.commit()
  audit(actor,a["nickname"],"Заявка одобрена" if decision=="approve" else "Заявка отклонена","№"+str(aid))
  vk_send(("Одобрена" if decision=="approve" else "Отклонена")+" заявка ОРЛС: "+a["nickname"]+" · "+actor)
@@ -156,15 +206,24 @@ def health():
   log.exception("Health check database failure")
   raise HTTPException(503,"Database unavailable")
 @app.get("/media/{media_id}")
-def media_file(media_id:str):
+def media_file(media_id:str,req:Request):
+ require_user(req)
  if not media_id or "/" in media_id or ".." in media_id:raise HTTPException(404,"Not found")
  with connect() as c:row=c.execute("SELECT mime,data FROM media WHERE id=?",(media_id,)).fetchone()
  if not row:raise HTTPException(404,"Not found")
- return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"public, max-age=31536000, immutable"})
+ return Response(content=bytes(row["data"]),media_type=row["mime"],headers={"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"})
+@app.get("/uploads/{filename}")
+def uploaded_file(filename:str,req:Request):
+ require_user(req)
+ allowed={".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif"}
+ if not filename or Path(filename).name!=filename or "/" in filename or "\\" in filename:raise HTTPException(404,"Not found")
+ path=(UPLOADS/filename).resolve()
+ if path.parent!=UPLOADS.resolve() or path.suffix.lower() not in allowed or not path.is_file():raise HTTPException(404,"Not found")
+ return FileResponse(path,media_type=allowed[path.suffix.lower()],headers={"Cache-Control":"private, max-age=300","X-Content-Type-Options":"nosniff"})
 @app.post("/api/register")
 def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask:str=Form(...),rank:str=Form("Не указано"),requested_role:str=Form("Стажёр"),join_date:str=Form("")):
  nickname=nickname.strip();game_mask=game_mask.strip();rank=rank.strip();join_date=join_date.strip()
- if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(game_mask)<2 or len(rank)>60:raise HTTPException(400,"Проверь данные. Пароль — минимум 8 символов.")
+ if len(nickname)<3 or len(nickname)>32 or len(password)<8 or len(password)>128 or len(game_mask)<2 or len(game_mask)>32 or len(rank)>60:raise HTTPException(400,"Проверь данные: ник 3–32 символа, маска 2–32, звание до 60, пароль 8–128 символов.")
  if nickname.casefold()==OWNER.casefold():raise HTTPException(400,"Этот ник зарезервирован.")
  if requested_role not in ("Стажёр","Инструктор","Старший инструктор"):raise HTTPException(400,"Эту должность назначает руководство.")
  if requested_role=="Стажёр" and not join_date:raise HTTPException(400,"Укажите дату вступления в организацию.")
@@ -173,21 +232,28 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
   except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
   try:
-   if DATABASE_URL:
+   existing=c.execute("SELECT id,status FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname,)).fetchone()
+   if existing:
+    if existing["status"]!="rejected":raise HTTPException(409,"Такой ник уже зарегистрирован.")
+    uid=existing["id"]
+    c.execute("UPDATE users SET nickname=?,password=?,game_mask=?,rank=?,role='Стажёр',requested_role=?,status='pending',avatar=NULL,created=?,join_date=? WHERE id=?",(nickname,password_hash(password),game_mask,rank,requested_role,now(),join_date or None,uid))
+   elif DATABASE_URL:
     uid=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
-    aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
    else:
-    cur=c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,"Стажёр",requested_role,now(),join_date or None))
-    uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
+    cur=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None))
+    uid=cur.lastrowid
+   if DATABASE_URL:aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
+   else:aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
    c.commit()
   except (sqlite3.IntegrityError,UniqueViolation):raise HTTPException(409,"Такой ник уже зарегистрирован.")
- req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
- vk_send("Новая заявка ОРЛС\nНик: "+nickname+"\nМаска: "+game_mask+"\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
+ req.session.clear();req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
+ vk_send("Новая заявка ОРЛС\\nНик: "+nickname+"\\nМаска: "+game_mask+"\\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
 @app.post("/api/login")
 def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
- with connect() as c:u=c.execute("SELECT * FROM users WHERE nickname=?",(nickname.strip(),)).fetchone()
+ with connect() as c:u=c.execute("SELECT * FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname.strip(),)).fetchone()
  if not u or not password_ok(password,u["password"]):raise HTTPException(401,"Неверный ник или пароль.")
- req.session["uid"]=u["id"];return {"ok":True}
+ if u["status"] not in ("approved","pending"):raise HTTPException(403,"Доступ к аккаунту закрыт. Обратитесь к руководству ОРЛС.")
+ req.session.clear();req.session["uid"]=u["id"];return {"ok":True}
 @app.post("/api/logout")
 def logout(req:Request):req.session.clear();return {"ok":True}
 @app.get("/api/session")
@@ -200,15 +266,26 @@ def get_me(req:Request):
  u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
 @app.post("/api/avatar")
 async def avatar(req:Request,image:UploadFile=File(...)):
- u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read()
- if not ext or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
+ u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
+ if not ext or not data or len(data)>3*1024*1024 or not valid_image(data,image.content_type):raise HTTPException(400,"Нужен корректный PNG/JPG/WEBP/GIF до 3 МБ.")
  name=secrets.token_hex(20)+ext
- if DATABASE_URL:
-  with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
- else:(UPLOADS/name).write_bytes(data)
- media_url="/media/"+name if DATABASE_URL else "/static/uploads/"+name
- with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
- audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":media_url}
+ if not DATABASE_URL:await run_in_threadpool((UPLOADS/name).write_bytes,data)
+ media_url="/media/"+name if DATABASE_URL else "/uploads/"+name
+ def persist_avatar():
+  with connect() as c:
+   if DATABASE_URL:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()))
+   c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
+ await run_in_threadpool(persist_avatar)
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Изменена аватарка")
+ return {"ok":True,"avatar":media_url}
+@app.post("/api/password")
+def change_password(req:Request,current_password:str=Form(...),new_password:str=Form(...)):
+ u=require_user(req)
+ if len(new_password)<8 or len(new_password)>128:raise HTTPException(400,"Новый пароль должен содержать от 8 до 128 символов.")
+ if not password_ok(current_password,u["password"]):raise HTTPException(400,"Текущий пароль указан неверно.")
+ with connect() as c:c.execute("UPDATE users SET password=? WHERE id=?",(password_hash(new_password),u["id"]));c.commit()
+ audit(u["nickname"],u["nickname"],"Изменён пароль","Пароль обновлён самим сотрудником")
+ return {"ok":True}
 @app.get("/api/roster")
 def roster(req:Request):
  u=require_user(req)
@@ -224,22 +301,26 @@ def task_photos(value):
 def internship(req:Request):
  u=require_user(req)
  required=u["role"]=="Стажёр"
+ reviewer=can_review(u)
  with connect() as c:
-  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))] if required else []
-  queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.rank,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no")] if can_review(u) else []
+  tasks=[dict(x) for x in c.execute("SELECT id,user_id,category,task_no,title,photo,status,review_note,submitted,reviewed,reviewed_by FROM internship_tasks WHERE user_id=? ORDER BY category,task_no",(u["id"],))] if required else []
+  queue=[]
+  if reviewer:
+   queue=[dict(x) for x in c.execute("SELECT t.*,u.nickname,u.game_mask,u.rank,u.role,u.join_date FROM internship_tasks t JOIN users u ON u.id=t.user_id WHERE t.status='pending' AND u.status='approved' AND u.role='Стажёр' ORDER BY t.user_id,t.category,t.task_no LIMIT 300")]
   trainees=[]
   if manager(u):
-   trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname")]
+   trainees=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.join_date,COUNT(CASE WHEN t.status='approved' THEN 1 END) AS approved_count FROM users u LEFT JOIN internship_tasks t ON t.user_id=u.id WHERE u.role='Стажёр' AND u.status='approved' GROUP BY u.id ORDER BY u.nickname LIMIT 200")]
  for row in tasks+queue:row["photos"]=task_photos(row.get("photo"))
  cfg=program_config();p=progress(u["id"],cfg) if required else {}
- return {"required":required,"tasks":tasks,"progress":p,"config":cfg,"review_queue":queue,"can_review":can_review(u),"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees}
+ return {"required":required,"tasks":tasks,"progress":p,"config":cfg,"review_queue":queue,"can_review":reviewer,"eligible":required and all(x["approved"]==x["total"] for x in p.values()),"trainees":trainees,"review_queue_limited":len(queue)>=300}
 @app.post("/api/internship/submit")
 async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  u=require_user(req)
  if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
  sections=program_config()["sections"];expected=sum(x["count"]*x["screenshots"] for x in sections)
+ if expected>40:raise HTTPException(400,"Критерии содержат слишком много файлов: максимум 40 скриншотов за одну отправку.")
  if len(photos)!=expected:raise HTTPException(400,f"Для отправки полного комплекта загрузите ровно {expected} скриншотов согласно актуальным критериям.")
- batch=[];index=0
+ batch=[];media_records=[];index=0;total_bytes=0
  for section in sections:
   category,title,count,shots=section["name"],section["title"],section["count"],section["screenshots"]
   for task_no in range(1,count+1):
@@ -247,25 +328,30 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
    for photo in photos[index:index+shots]:
     index+=1
     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
-    data=await photo.read()
-    if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+    data=await photo.read(8*1024*1024+1)
+    total_bytes+=len(data)
+    if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
+    if total_bytes>80*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 80 МБ.")
     name=secrets.token_hex(20)+ext
-    if DATABASE_URL:
-     with connect() as mc:mc.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));mc.commit()
-    else:(UPLOADS/name).write_bytes(data)
-    paths.append("/media/"+name if DATABASE_URL else "/static/uploads/"+name)
+    if DATABASE_URL:media_records.append((name,photo.content_type,data,now()))
+    else:await run_in_threadpool((UPLOADS/name).write_bytes,data)
+    paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
  submitted=now()
- with connect() as c:
-  for category,number,title,paths_json in batch:
-   old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
-   if old and old["status"]=="approved":continue
-   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
-   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
-  c.commit()
+ def persist_batch():
+  with connect() as c:
+   if DATABASE_URL:
+    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+   for category,number,title,paths_json in batch:
+    old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
+    if old and old["status"]=="approved":continue
+    if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
+    else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
+   c.commit()
+ await run_in_threadpool(persist_batch)
  total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
- audit(u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
- vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
+ await run_in_threadpool(vk_send,"Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote_legacy(uid:int,req:Request):
@@ -282,18 +368,21 @@ def internship_bundle_decision(uid:int,decision:str,req:Request):
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден или уже обработан.")
-  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
+  all_tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
+  tasks=[x for x in all_tasks if (x["category"],int(x["task_no"])) in expected]
   found={(x["category"],int(x["task_no"])) for x in tasks}
-  if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем разделам.")
+  if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем актуальным разделам.")
   if decision=="approve":
    if any(x["status"] not in ("pending","approved") for x in tasks):raise HTTPException(400,"В комплекте есть отклонённые задания — запросите повторную отправку.")
-   c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=?",(now(),actor["nickname"],uid))
-   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,))
+   changed=c.execute("UPDATE users SET role='Инструктор' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
+   if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
+   for category,task_no in expected:c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=? AND category=? AND task_no=?",(now(),actor["nickname"],uid,category,task_no))
   else:
    c.execute("DELETE FROM internship_tasks WHERE user_id=?",(uid,))
    c.execute("DELETE FROM applications WHERE user_id=?",(uid,))
    c.execute("DELETE FROM reprimand_requests WHERE user_id=?",(uid,))
-   c.execute("DELETE FROM users WHERE id=?",(uid,))
+   changed=c.execute("DELETE FROM users WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
+   if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
   c.commit()
  if decision=="approve":
   audit(actor["nickname"],target["nickname"],"Стажировка одобрена","Все разделы просмотрены; назначен инструктором")
@@ -327,7 +416,8 @@ def save_program(req:Request,criteria:str=Form(...)):
    name=str(item.get("name","")).strip();title=str(item.get("title","")).strip();count=int(item.get("count",0));shots=int(item.get("screenshots",0))
    if not name or len(name)>60 or not title or len(title)>180 or name.casefold() in seen or not 1<=count<=30 or not 1<=shots<=10:raise ValueError()
    seen.add(name.casefold())
- except Exception:raise HTTPException(400,"Проверьте разделы: уникальные названия до 60 символов, описание до 180, задания 1–30 и скриншоты 1–10.")
+  if sum(int(x.get("count",0))*int(x.get("screenshots",0)) for x in sections)>40:raise ValueError()
+ except Exception:raise HTTPException(400,"Проверьте разделы: уникальные названия до 60 символов, описание до 180, задания 1–30, скриншоты 1–10; всего не более 40 файлов.")
  # Do not silently invalidate work that is currently waiting for a manager's review.
  with connect() as c:
   pending=c.execute("SELECT COUNT(*) AS n FROM internship_tasks WHERE status='pending'").fetchone()["n"]
@@ -344,7 +434,9 @@ def get_handbook(req:Request):
  u=require_user(req)
  with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
  raw=row["content"] if row and row["content"] else DEFAULT_HANDBOOK
- try:sections=json.loads(raw)
+ try:
+  sections=json.loads(raw)
+  if not isinstance(sections,dict):raise ValueError("Invalid handbook structure")
  except Exception:sections=json.loads(DEFAULT_HANDBOOK)
  # Replace the legacy placeholder with the complete uploaded lecture and training reference.
  if not sections.get("Лекции") or "Файл с полными текстами лекций" in sections.get("Лекции",""):
@@ -376,23 +468,28 @@ def get_reprimands(req:Request):
 @app.post("/api/reprimands")
 async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),photos:list[UploadFile]=File(...)):
  u=require_user(req)
- if len(rank.strip())<2 or len(details.strip())<5:raise HTTPException(400,"Укажите звание и пояснение.")
+ if len(rank.strip())<2 or len(rank.strip())>60 or len(details.strip())<5 or len(details.strip())>3000:raise HTTPException(400,"Укажите звание (2–60 символов) и пояснение (5–3000 символов).")
  if not 1<=len(photos)<=10:raise HTTPException(400,"Загрузите от 1 до 10 скриншотов.")
- paths=[]
+ paths=[];media_records=[];total_bytes=0
  for photo in photos:
-  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read()
-  if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read(8*1024*1024+1)
+  total_bytes+=len(data)
+  if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
+  if total_bytes>40*1024*1024:raise HTTPException(413,"Общий размер скриншотов не должен превышать 40 МБ.")
   name=secrets.token_hex(20)+ext
-  if DATABASE_URL:
-   with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));c.commit()
-   paths.append("/media/"+name)
+  if DATABASE_URL:media_records.append((name,photo.content_type,data,now()));paths.append("/media/"+name)
   else:
-   (UPLOADS/name).write_bytes(data);paths.append("/static/uploads/"+name)
- with connect() as c:
-  if DATABASE_URL:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
-  else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
-  c.commit()
- audit(u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
+   await run_in_threadpool((UPLOADS/name).write_bytes,data);paths.append("/uploads/"+name)
+ def persist_reprimand():
+  with connect() as c:
+   if DATABASE_URL:
+    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+    rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
+   else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
+   c.commit()
+   return rid
+ rid=await run_in_threadpool(persist_reprimand)
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
  return {"ok":True}
 @app.post("/api/reprimands/{rid}/{decision}")
 def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
@@ -403,7 +500,9 @@ def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
  with connect() as c:
   r=c.execute("SELECT r.*,u.nickname FROM reprimand_requests r JOIN users u ON u.id=r.user_id WHERE r.id=?",(rid,)).fetchone()
   if not r or r["status"]!="pending":raise HTTPException(404,"Заявка уже рассмотрена.")
-  c.execute("UPDATE reprimand_requests SET status=?,decision_note=?,decided=?,decided_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",note.strip(),now(),u["nickname"],rid));c.commit()
+  changed=c.execute("UPDATE reprimand_requests SET status=?,decision_note=?,decided=?,decided_by=? WHERE id=? AND status='pending'",("approved" if decision=="approve" else "rejected",note.strip(),now(),u["nickname"],rid))
+  if changed.rowcount!=1:raise HTTPException(409,"Заявка уже рассмотрена другим руководителем.")
+  c.commit()
  audit(u["nickname"],r["nickname"],"Внутренний выговор снят" if decision=="approve" else "Отказано в снятии выговора","Заявка №"+str(rid))
  return {"ok":True}
 
@@ -412,10 +511,10 @@ def admin(req:Request):
  u=require_user(req)
  if not manager(u):raise HTTPException(403,"Недостаточно прав.")
  with connect() as c:
-  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date FROM users ORDER BY id DESC")]
-  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC")]
+  users=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,role,status,avatar,join_date FROM users ORDER BY id DESC LIMIT 500")]
+  apps=[dict(x) for x in c.execute("SELECT a.id,a.created,u.nickname,u.game_mask,u.requested_role,u.join_date FROM applications a JOIN users u ON u.id=a.user_id WHERE a.status='pending' ORDER BY a.id DESC LIMIT 200")]
   logs=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 50")]
- return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u)}
+ return {"users":users,"apps":apps,"logs":logs,"roles":ROLES,"owner":is_owner(u),"users_limited":len(users)>=500,"apps_limited":len(apps)>=200}
 @app.post("/api/admin/app/{aid}/{action}")
 def app_action(aid:int,action:str,req:Request):
  u=require_user(req)
@@ -449,14 +548,15 @@ def remove(uid:int,req:Request):
 @app.post("/vk/callback")
 async def vk_callback(req:Request):
  b=await req.json()
- if VK_SECRET and b.get("secret")!=VK_SECRET:raise HTTPException(403,"Bad secret")
- if b.get("type")=="confirmation":return VK_CONFIRM
- if b.get("type")=="message_event":
+ event_type=b.get("type")
+ if event_type=="confirmation":return VK_CONFIRM
+ if event_type=="message_event":
+  if not VK_SECRET or not hmac.compare_digest(str(b.get("secret","")),VK_SECRET):raise HTTPException(403,"VK callback secret is not configured or is invalid")
   o=b.get("object",{});p=o.get("payload",{})
   try:
    p=json.loads(p) if isinstance(p,str) else p;sender=str(o.get("user_id",""))
    if not VK_ADMIN_IDS or sender not in VK_ADMIN_IDS:raise HTTPException(403,"VK user is not authorized")
-   if p.get("cmd") in ("approve","reject"):decide(int(p["id"]),p["cmd"],"VK:"+sender)
+   if p.get("cmd") in ("approve","reject"):await run_in_threadpool(decide,int(p["id"]),p["cmd"],"VK:"+sender)
   except HTTPException:raise
   except Exception:log.exception("VK callback error")
  return "ok"

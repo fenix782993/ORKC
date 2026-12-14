@@ -1,7 +1,7 @@
 name: Python syntax check
 on:
   push:
-    branches: [main]
+    branches: [main, "fenix/**"]
   pull_request:
     branches: [main]
 jobs:
@@ -13,5 +13,15 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m py_compile app.py
+      - run: node --check static/app.js
       - run: pip install -r requirements.txt
       - run: python -c "import app; print('ORLS import OK')"
+      - name: Verify critical API routes
+        run: |
+          python -c 'import app; paths={r.path for r in app.app.routes}; required={"/api/admin/app/{aid}/{action}","/api/admin/user/{uid}/role","/api/internship/bundle/{uid}/{decision}","/api/password","/vk/callback","/uploads/{filename}","/media/{media_id}"}; missing=required-paths; assert not missing, f"Missing routes: {missing}"; print("Critical routes OK")'
+      - name: Install HTTP test client
+        run: pip install httpx==0.28.1
+      - name: Run application smoke tests
+        run: python tests/smoke.py
+      - name: Run HTTP integration tests
+        run: python tests/integration.py
