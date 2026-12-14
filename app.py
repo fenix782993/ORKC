@@ -231,19 +231,25 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
   except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
   try:
-   if DATABASE_URL:
+   existing=c.execute("SELECT id,status FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname,)).fetchone()
+   if existing:
+    if existing["status"]!="rejected":raise HTTPException(409,"Такой ник уже зарегистрирован.")
+    uid=existing["id"]
+    c.execute("UPDATE users SET nickname=?,password=?,game_mask=?,rank=?,role='Стажёр',requested_role=?,status='pending',avatar=NULL,created=?,join_date=? WHERE id=?",(nickname,password_hash(password),game_mask,rank,requested_role,now(),join_date or None,uid))
+   elif DATABASE_URL:
     uid=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?) RETURNING id",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None)).fetchone()["id"]
-    aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
    else:
     cur=c.execute("INSERT INTO users(nickname,password,game_mask,rank,role,requested_role,status,created,join_date) VALUES(?,?,?,?,?,?,'pending',?,?)",(nickname,password_hash(password),game_mask,rank,"Стажёр",requested_role,now(),join_date or None))
-    uid=cur.lastrowid;aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
+    uid=cur.lastrowid
+   if DATABASE_URL:aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?) RETURNING id",(uid,now())).fetchone()["id"]
+   else:aid=c.execute("INSERT INTO applications(user_id,status,created) VALUES(?,'pending',?)",(uid,now())).lastrowid
    c.commit()
   except (sqlite3.IntegrityError,UniqueViolation):raise HTTPException(409,"Такой ник уже зарегистрирован.")
- req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
- vk_send("Новая заявка ОРЛС\nНик: "+nickname+"\nМаска: "+game_mask+"\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
+ req.session.clear();req.session["uid"]=uid;audit(nickname,nickname,"Подана заявка","Заявка на вступление в ОРЛС")
+ vk_send("Новая заявка ОРЛС\\nНик: "+nickname+"\\nМаска: "+game_mask+"\\nЗаявка №"+str(aid),vk_keyboard(aid));return {"ok":True}
 @app.post("/api/login")
 def login(req:Request,nickname:str=Form(...),password:str=Form(...)):
- with connect() as c:u=c.execute("SELECT * FROM users WHERE nickname=?",(nickname.strip(),)).fetchone()
+ with connect() as c:u=c.execute("SELECT * FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname.strip(),)).fetchone()
  if not u or not password_ok(password,u["password"]):raise HTTPException(401,"Неверный ник или пароль.")
  if u["status"] not in ("approved","pending"):raise HTTPException(403,"Доступ к аккаунту закрыт. Обратитесь к руководству ОРЛС.")
  req.session.clear();req.session["uid"]=u["id"];return {"ok":True}
