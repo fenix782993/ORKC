@@ -72,7 +72,7 @@ async def run_checks(tmp):
         assert me.json()["internship"]["Экзамены"] == {"approved": 0, "total": 5}
 
         screenshots = [
-            ("photos", (f"screen-{i}.png", b"\\x89PNG\\r\\n\\x1a\\nsmoke", "image/png"))
+            ("photos", (f"screen-{i}.png", b"\x89PNG\r\n\x1a\nsmoke", "image/png"))
             for i in range(20)
         ]
         submitted = await staff.post("/api/internship/submit", files=screenshots)
