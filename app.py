@@ -231,8 +231,8 @@ def get_me(req:Request):
  u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
 @app.post("/api/avatar")
 async def avatar(req:Request,image:UploadFile=File(...)):
- u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read()
- if not ext or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
+ u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
+ if not ext or not data or len(data)>3*1024*1024:raise HTTPException(400,"Нужен PNG/JPG/WEBP/GIF до 3 МБ.")
  name=secrets.token_hex(20)+ext
  if DATABASE_URL:
   with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
@@ -272,8 +272,9 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  u=require_user(req)
  if u["role"]!="Стажёр":raise HTTPException(403,"Сдавать стажировку должны только стажёры.")
  sections=program_config()["sections"];expected=sum(x["count"]*x["screenshots"] for x in sections)
+ if expected>40:raise HTTPException(400,"Критерии содержат слишком много файлов: максимум 40 скриншотов за одну отправку.")
  if len(photos)!=expected:raise HTTPException(400,f"Для отправки полного комплекта загрузите ровно {expected} скриншотов согласно актуальным критериям.")
- batch=[];index=0
+ batch=[];index=0;total_bytes=0
  for section in sections:
   category,title,count,shots=section["name"],section["title"],section["count"],section["screenshots"]
   for task_no in range(1,count+1):
@@ -281,8 +282,10 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
    for photo in photos[index:index+shots]:
     index+=1
     ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type)
-    data=await photo.read()
+    data=await photo.read(8*1024*1024+1)
+    total_bytes+=len(data)
     if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+    if total_bytes>80*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 80 МБ.")
     name=secrets.token_hex(20)+ext
     if DATABASE_URL:
      with connect() as mc:mc.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));mc.commit()
@@ -361,7 +364,8 @@ def save_program(req:Request,criteria:str=Form(...)):
    name=str(item.get("name","")).strip();title=str(item.get("title","")).strip();count=int(item.get("count",0));shots=int(item.get("screenshots",0))
    if not name or len(name)>60 or not title or len(title)>180 or name.casefold() in seen or not 1<=count<=30 or not 1<=shots<=10:raise ValueError()
    seen.add(name.casefold())
- except Exception:raise HTTPException(400,"Проверьте разделы: уникальные названия до 60 символов, описание до 180, задания 1–30 и скриншоты 1–10.")
+  if sum(int(x.get("count",0))*int(x.get("screenshots",0)) for x in sections)>40:raise ValueError()
+ except Exception:raise HTTPException(400,"Проверьте разделы: уникальные названия до 60 символов, описание до 180, задания 1–30, скриншоты 1–10; всего не более 40 файлов.")
  # Do not silently invalidate work that is currently waiting for a manager's review.
  with connect() as c:
   pending=c.execute("SELECT COUNT(*) AS n FROM internship_tasks WHERE status='pending'").fetchone()["n"]
@@ -412,10 +416,12 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
  u=require_user(req)
  if len(rank.strip())<2 or len(details.strip())<5:raise HTTPException(400,"Укажите звание и пояснение.")
  if not 1<=len(photos)<=10:raise HTTPException(400,"Загрузите от 1 до 10 скриншотов.")
- paths=[]
+ paths=[];total_bytes=0
  for photo in photos:
-  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read()
+  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read(8*1024*1024+1)
+  total_bytes+=len(data)
   if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+  if total_bytes>40*1024*1024:raise HTTPException(413,"Общий размер скриншотов не должен превышать 40 МБ.")
   name=secrets.token_hex(20)+ext
   if DATABASE_URL:
    with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));c.commit()
