@@ -378,3 +378,82 @@ button.icon-decorated{display:inline-flex!important;align-items:center!important
 .nav-title{margin:10px 8px 6px!important;font-size:9px!important}
 @media(max-width:1100px){.sidebar{width:248px!important;min-width:248px!important}.content{margin-left:248px!important}}
 @media(max-width:760px){.sidebar{width:min(82vw,260px)!important;min-width:0!important;padding:12px!important}.content{margin-left:0!important}#nav .nav-item{min-height:45px!important}}
+
+/* FENIX PERFORMANCE GLASS — restrained depth, motion and low-end fallbacks */
+:root{
+ --glass-line:rgba(126,190,255,.22);
+ --glass-highlight:rgba(255,255,255,.055);
+ --glass-blue:rgba(76,164,255,.24);
+ --motion-fast:160ms;
+ --motion-mid:260ms;
+}
+@supports (backdrop-filter:blur(1px)){
+ .panel,.card,.question,.profile-card,.reference-stat,.quick-card,.person-card,
+ .request-panel,.org-group,.announcement-row,.calendar-card{
+  backdrop-filter:blur(14px) saturate(125%);
+  -webkit-backdrop-filter:blur(14px) saturate(125%);
+ }
+}
+.panel,.card,.reference-stat,.quick-card,.person-card,.request-panel,.calendar-card{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ border-color:var(--glass-line)!important;
+ box-shadow:0 18px 48px rgba(0,0,0,.24),inset 0 1px 0 var(--glass-highlight)!important;
+ transition:transform var(--motion-mid) cubic-bezier(.2,.75,.25,1),
+            border-color var(--motion-mid) ease,
+            box-shadow var(--motion-mid) ease,
+            background var(--motion-mid) ease;
+}
+.panel:before,.card:before,.reference-stat:before,.quick-card:before,.person-card:before{
+ content:"";
+ position:absolute;
+ inset:0;
+ z-index:-1;
+ pointer-events:none;
+ background:linear-gradient(130deg,rgba(255,255,255,.07),transparent 32%,transparent 70%,rgba(77,153,255,.045));
+ opacity:.75;
+}
+.panel:hover,.card:hover,.reference-stat:hover,.quick-card:hover,.person-card:hover,.calendar-card:hover{
+ transform:translateY(-3px);
+ border-color:rgba(120,190,255,.38)!important;
+ box-shadow:0 23px 58px rgba(0,48,115,.22),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+button,.btn,.red-btn,.ghost-btn,.small-btn{
+ -webkit-tap-highlight-color:transparent;
+}
+button:active,.btn:active,.red-btn:active,.ghost-btn:active,.small-btn:active{
+ transform:translateY(1px) scale(.985);
+}
+.page{animation:fenixPageIn .28s cubic-bezier(.2,.72,.22,1) both}
+.page-loading .loading-line,.page-loading .loading-card{
+ background:linear-gradient(100deg,rgba(24,57,94,.42) 20%,rgba(83,150,220,.18) 38%,rgba(24,57,94,.42) 58%);
+ background-size:220% 100%;
+ animation:fenixShimmer 1.35s linear infinite;
+}
+.section-tag,.eyebrow{letter-spacing:.14em}
+.reference-stat i,.stat-icon,.quick-card>span,.avatar{
+ box-shadow:0 7px 24px rgba(20,111,222,.22),inset 0 1px 0 rgba(255,255,255,.14);
+}
+.red-btn:not(:disabled):hover{
+ box-shadow:0 12px 30px rgba(32,124,226,.27),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.red-btn:disabled{cursor:not-allowed;filter:saturate(.65)}
+#toast{box-shadow:0 14px 42px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.08)}
+.sidebar{box-shadow:18px 0 50px rgba(0,25,70,.22)}
+.nav-item{transition:background var(--motion-fast) ease,color var(--motion-fast) ease,transform var(--motion-fast) ease}
+.nav-item:hover{transform:translateX(2px)}
+.modal-card{box-shadow:0 30px 100px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07)}
+@keyframes fenixPageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fenixShimmer{to{background-position:-220% 0}}
+@media(hover:none){
+ .panel:hover,.card:hover,.reference-stat:hover,.quick-card:hover,.person-card:hover,.calendar-card:hover{transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .page{animation:none}
+ .page-loading .loading-line,.page-loading .loading-card{animation:none}
+ .panel,.card,.reference-stat,.quick-card,.person-card,.calendar-card{transition:none}
+}
+@media(max-width:760px){
+ .panel,.card,.reference-stat,.quick-card,.person-card{box-shadow:0 12px 30px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.035)!important}
+}
