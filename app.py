@@ -359,13 +359,15 @@ def internship_bundle_decision(uid:int,decision:str,req:Request):
   if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем разделам.")
   if decision=="approve":
    if any(x["status"] not in ("pending","approved") for x in tasks):raise HTTPException(400,"В комплекте есть отклонённые задания — запросите повторную отправку.")
+   changed=c.execute("UPDATE users SET role='Инструктор' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
+   if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
    c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=?",(now(),actor["nickname"],uid))
-   c.execute("UPDATE users SET role='Инструктор' WHERE id=?",(uid,))
   else:
    c.execute("DELETE FROM internship_tasks WHERE user_id=?",(uid,))
    c.execute("DELETE FROM applications WHERE user_id=?",(uid,))
    c.execute("DELETE FROM reprimand_requests WHERE user_id=?",(uid,))
-   c.execute("DELETE FROM users WHERE id=?",(uid,))
+   changed=c.execute("DELETE FROM users WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
+   if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
   c.commit()
  if decision=="approve":
   audit(actor["nickname"],target["nickname"],"Стажировка одобрена","Все разделы просмотрены; назначен инструктором")
@@ -479,7 +481,9 @@ def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
  with connect() as c:
   r=c.execute("SELECT r.*,u.nickname FROM reprimand_requests r JOIN users u ON u.id=r.user_id WHERE r.id=?",(rid,)).fetchone()
   if not r or r["status"]!="pending":raise HTTPException(404,"Заявка уже рассмотрена.")
-  c.execute("UPDATE reprimand_requests SET status=?,decision_note=?,decided=?,decided_by=? WHERE id=?",("approved" if decision=="approve" else "rejected",note.strip(),now(),u["nickname"],rid));c.commit()
+  changed=c.execute("UPDATE reprimand_requests SET status=?,decision_note=?,decided=?,decided_by=? WHERE id=? AND status='pending'",("approved" if decision=="approve" else "rejected",note.strip(),now(),u["nickname"],rid))
+  if changed.rowcount!=1:raise HTTPException(409,"Заявка уже рассмотрена другим руководителем.")
+  c.commit()
  audit(u["nickname"],r["nickname"],"Внутренний выговор снят" if decision=="approve" else "Отказано в снятии выговора","Заявка №"+str(rid))
  return {"ok":True}
 
