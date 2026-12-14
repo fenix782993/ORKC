@@ -41,6 +41,16 @@ def main():
                 "VALUES(?,?,?,?,?,?,?)",
                 (uid, "Экзамены", 1, "Проверка", "[]", "approved", app.now()),
             )
+            conn.execute(
+                "INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (uid, "Экзамены", -1, "Некорректный номер", "[]", "approved", app.now()),
+            )
+            conn.execute(
+                "INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (uid, "Старый раздел", 1, "Устаревший критерий", "[]", "approved", app.now()),
+            )
             conn.commit()
         result = app.progress(uid)
         assert result["Экзамены"] == {"approved": 1, "total": 5}, result
