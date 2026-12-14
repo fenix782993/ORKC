@@ -269,12 +269,15 @@ async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
  if not ext or not data or len(data)>3*1024*1024 or not valid_image(data,image.content_type):raise HTTPException(400,"Нужен корректный PNG/JPG/WEBP/GIF до 3 МБ.")
  name=secrets.token_hex(20)+ext
- if not DATABASE_URL:(UPLOADS/name).write_bytes(data)
+ if not DATABASE_URL:await run_in_threadpool((UPLOADS/name).write_bytes,data)
  media_url="/media/"+name if DATABASE_URL else "/uploads/"+name
- with connect() as c:
-  if DATABASE_URL:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()))
-  c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
- audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":media_url}
+ def persist_avatar():
+  with connect() as c:
+   if DATABASE_URL:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()))
+   c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
+ await run_in_threadpool(persist_avatar)
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Изменена аватарка")
+ return {"ok":True,"avatar":media_url}
 @app.post("/api/password")
 def change_password(req:Request,current_password:str=Form(...),new_password:str=Form(...)):
  u=require_user(req)
@@ -331,22 +334,24 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
     if total_bytes>80*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 80 МБ.")
     name=secrets.token_hex(20)+ext
     if DATABASE_URL:media_records.append((name,photo.content_type,data,now()))
-    else:(UPLOADS/name).write_bytes(data)
+    else:await run_in_threadpool((UPLOADS/name).write_bytes,data)
     paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
  submitted=now()
- with connect() as c:
-  if DATABASE_URL:
-   for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
-  for category,number,title,paths_json in batch:
-   old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
-   if old and old["status"]=="approved":continue
-   if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
-   else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
-  c.commit()
+ def persist_batch():
+  with connect() as c:
+   if DATABASE_URL:
+    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+   for category,number,title,paths_json in batch:
+    old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
+    if old and old["status"]=="approved":continue
+    if old:c.execute("UPDATE internship_tasks SET photo=?,status='pending',review_note='',submitted=?,reviewed=NULL,reviewed_by=NULL WHERE id=?",(paths_json,submitted,old["id"]))
+    else:c.execute("INSERT INTO internship_tasks(user_id,category,task_no,title,photo,status,submitted) VALUES(?,?,?,?,?,'pending',?)",(u["id"],category,number,title,paths_json,submitted))
+   c.commit()
+ await run_in_threadpool(persist_batch)
  total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
- audit(u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
- vk_send("Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Отправлена полная стажировка",str(total_tasks)+" заданий · "+str(total_photos)+" скриншотов")
+ await run_in_threadpool(vk_send,"Полная стажировка отправлена на проверку\\nСотрудник: "+u["nickname"]+"\\nЗаданий: "+str(total_tasks)+"\\nСкриншотов: "+str(total_photos))
  return {"ok":True}
 @app.post("/api/internship/promote/{uid}")
 def internship_promote_legacy(uid:int,req:Request):
@@ -474,15 +479,17 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
   name=secrets.token_hex(20)+ext
   if DATABASE_URL:media_records.append((name,photo.content_type,data,now()));paths.append("/media/"+name)
   else:
-   (UPLOADS/name).write_bytes(data);paths.append("/uploads/"+name)
- with connect() as c:
-  if DATABASE_URL:
-   for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
-   rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
-  else:
-   rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
-  c.commit()
- audit(u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
+   await run_in_threadpool((UPLOADS/name).write_bytes,data);paths.append("/uploads/"+name)
+ def persist_reprimand():
+  with connect() as c:
+   if DATABASE_URL:
+    for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+    rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
+   else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
+   c.commit()
+   return rid
+ rid=await run_in_threadpool(persist_reprimand)
+ await run_in_threadpool(audit,u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
  return {"ok":True}
 @app.post("/api/reprimands/{rid}/{decision}")
 def decide_reprimand(rid:int,decision:str,req:Request,note:str=Form("")):
