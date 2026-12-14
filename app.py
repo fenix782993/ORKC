@@ -260,11 +260,11 @@ async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
  if not ext or not data or len(data)>3*1024*1024 or not valid_image(data,image.content_type):raise HTTPException(400,"Нужен корректный PNG/JPG/WEBP/GIF до 3 МБ.")
  name=secrets.token_hex(20)+ext
- if DATABASE_URL:
-  with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()));c.commit()
- else:(UPLOADS/name).write_bytes(data)
+ if not DATABASE_URL:(UPLOADS/name).write_bytes(data)
  media_url="/media/"+name if DATABASE_URL else "/uploads/"+name
- with connect() as c:c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
+ with connect() as c:
+  if DATABASE_URL:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,image.content_type,data,now()))
+  c.execute("UPDATE users SET avatar=? WHERE id=?", (media_url,u["id"]));c.commit()
  audit(u["nickname"],u["nickname"],"Изменена аватарка");return {"ok":True,"avatar":media_url}
 @app.post("/api/password")
 def change_password(req:Request,current_password:str=Form(...),new_password:str=Form(...)):
@@ -308,7 +308,7 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
  sections=program_config()["sections"];expected=sum(x["count"]*x["screenshots"] for x in sections)
  if expected>40:raise HTTPException(400,"Критерии содержат слишком много файлов: максимум 40 скриншотов за одну отправку.")
  if len(photos)!=expected:raise HTTPException(400,f"Для отправки полного комплекта загрузите ровно {expected} скриншотов согласно актуальным критериям.")
- batch=[];index=0;total_bytes=0
+ batch=[];media_records=[];index=0;total_bytes=0
  for section in sections:
   category,title,count,shots=section["name"],section["title"],section["count"],section["screenshots"]
   for task_no in range(1,count+1):
@@ -321,13 +321,14 @@ async def internship_submit(req:Request,photos:list[UploadFile]=File(...)):
     if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
     if total_bytes>80*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 80 МБ.")
     name=secrets.token_hex(20)+ext
-    if DATABASE_URL:
-     with connect() as mc:mc.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));mc.commit()
+    if DATABASE_URL:media_records.append((name,photo.content_type,data,now()))
     else:(UPLOADS/name).write_bytes(data)
     paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
    batch.append((category,task_no,title,json.dumps(paths,ensure_ascii=False)))
  submitted=now()
  with connect() as c:
+  if DATABASE_URL:
+   for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
   for category,number,title,paths_json in batch:
    old=c.execute("SELECT * FROM internship_tasks WHERE user_id=? AND category=? AND task_no=?",(u["id"],category,number)).fetchone()
    if old and old["status"]=="approved":continue
@@ -450,20 +451,20 @@ async def create_reprimand(req:Request,rank:str=Form(...),details:str=Form(...),
  u=require_user(req)
  if len(rank.strip())<2 or len(rank.strip())>60 or len(details.strip())<5 or len(details.strip())>3000:raise HTTPException(400,"Укажите звание (2–60 символов) и пояснение (5–3000 символов).")
  if not 1<=len(photos)<=10:raise HTTPException(400,"Загрузите от 1 до 10 скриншотов.")
- paths=[];total_bytes=0
+ paths=[];media_records=[];total_bytes=0
  for photo in photos:
   ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read(8*1024*1024+1)
   total_bytes+=len(data)
-  if not ext or not data or len(data)>8*1024*1024:raise HTTPException(400,"Каждый файл должен быть JPG, PNG или WEBP до 8 МБ.")
+  if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
   if total_bytes>40*1024*1024:raise HTTPException(413,"Общий размер скриншотов не должен превышать 40 МБ.")
   name=secrets.token_hex(20)+ext
-  if DATABASE_URL:
-   with connect() as c:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,photo.content_type,data,now()));c.commit()
-   paths.append("/media/"+name)
+  if DATABASE_URL:media_records.append((name,photo.content_type,data,now()));paths.append("/media/"+name)
   else:
    (UPLOADS/name).write_bytes(data);paths.append("/uploads/"+name)
  with connect() as c:
-  if DATABASE_URL:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?) RETURNING id",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"]
+  if DATABASE_URL:
+   for record in media_records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",record)
+  rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)"+(" RETURNING id" if DATABASE_URL else ""),(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).fetchone()["id"] if DATABASE_URL else c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
   else:rid=c.execute("INSERT INTO reprimand_requests(user_id,rank,details,photos,status,created) VALUES(?,?,?,?,'pending',?)",(u["id"],rank.strip(),details.strip(),json.dumps(paths),now())).lastrowid
   c.commit()
  audit(u["nickname"],u["nickname"],"Подана заявка на снятие выговора","Заявка №"+str(rid))
