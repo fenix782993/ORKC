@@ -422,7 +422,7 @@ def internship_section_decision(uid:int,category:str,decision:str,req:Request,no
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден или уже обработан.")
   rows=[dict(x) for x in c.execute("SELECT id,status FROM internship_tasks WHERE user_id=? AND category=? ORDER BY task_no",(uid,category))]
   if len(rows)!=section["count"]:raise HTTPException(400,"В разделе не хватает заданий. Попросите стажёра отправить полный комплект.")
-  if any(x["status"] not in ("pending","approved") for x in rows):raise HTTPException(409,"В разделе есть отклонённые задания. Стажёр должен отправить его повторно.")
+  if any(x["status"]!="pending" for x in rows):raise HTTPException(409,"Этот раздел уже обработан другим руководителем. Обновите очередь проверки.")
   if decision=="approve":
    c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=? AND category=? AND status='pending'",(now(),actor["nickname"],uid,category))
   else:
