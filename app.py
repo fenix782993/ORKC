@@ -51,6 +51,8 @@ async def security_headers(req:Request,call_next):
  response.headers.setdefault("X-Frame-Options","DENY")
  response.headers.setdefault("Referrer-Policy","strict-origin-when-cross-origin")
  response.headers.setdefault("Permissions-Policy","camera=(), microphone=(), geolocation=()")
+ response.headers.setdefault("X-Robots-Tag","noindex, nofollow, noarchive")
+ if req.url.path.startswith("/api/"):response.headers.setdefault("Cache-Control","no-store")
  return response
 app.mount("/static",StaticFiles(directory=str(STATIC)),name="static")
 app.mount("/assets",StaticFiles(directory=str(ROOT/"assets")),name="assets")
