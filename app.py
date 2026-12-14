@@ -181,7 +181,7 @@ def progress(uid,config=None):
  with connect() as c:rows=c.execute("SELECT category,status,task_no FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()
  out={x["name"]:{"approved":0,"total":x["count"]} for x in sections}
  for r in rows:
-  if r["category"] in out and r["status"]=="approved" and int(r["task_no"] or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
+  if r["category"] in out and r["status"]=="approved" and 1<=int(r["task_no"] or 0)<=out[r["category"]]["total"]:out[r["category"]]["approved"]+=1
  for item in out.values():item["approved"]=min(item["approved"],item["total"])
  return out
 def decide(aid,decision,actor):
@@ -356,14 +356,15 @@ def internship_bundle_decision(uid:int,decision:str,req:Request):
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved" or target["role"]!="Стажёр":raise HTTPException(404,"Стажёр не найден или уже обработан.")
-  tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
+  all_tasks=[dict(x) for x in c.execute("SELECT * FROM internship_tasks WHERE user_id=?",(uid,)).fetchall()]
+  tasks=[x for x in all_tasks if (x["category"],int(x["task_no"])) in expected]
   found={(x["category"],int(x["task_no"])) for x in tasks}
-  if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем разделам.")
+  if found!=expected:raise HTTPException(400,"Комплект неполный. Нужны все задания по всем актуальным разделам.")
   if decision=="approve":
    if any(x["status"] not in ("pending","approved") for x in tasks):raise HTTPException(400,"В комплекте есть отклонённые задания — запросите повторную отправку.")
    changed=c.execute("UPDATE users SET role='Инструктор' WHERE id=? AND status='approved' AND role='Стажёр'",(uid,))
    if changed.rowcount!=1:raise HTTPException(409,"Статус стажёра уже изменён другим руководителем.")
-   c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=?",(now(),actor["nickname"],uid))
+   for category,task_no in expected:c.execute("UPDATE internship_tasks SET status='approved',review_note='',reviewed=?,reviewed_by=? WHERE user_id=? AND category=? AND task_no=?",(now(),actor["nickname"],uid,category,task_no))
   else:
    c.execute("DELETE FROM internship_tasks WHERE user_id=?",(uid,))
    c.execute("DELETE FROM applications WHERE user_id=?",(uid,))
@@ -421,7 +422,9 @@ def get_handbook(req:Request):
  u=require_user(req)
  with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
  raw=row["content"] if row and row["content"] else DEFAULT_HANDBOOK
- try:sections=json.loads(raw)
+ try:
+  sections=json.loads(raw)
+  if not isinstance(sections,dict):raise ValueError("Invalid handbook structure")
  except Exception:sections=json.loads(DEFAULT_HANDBOOK)
  # Replace the legacy placeholder with the complete uploaded lecture and training reference.
  if not sections.get("Лекции") or "Файл с полными текстами лекций" in sections.get("Лекции",""):
