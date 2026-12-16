@@ -197,7 +197,7 @@ def me(req):
   x=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone();return dict(x) if x else None
 def is_owner(u):return bool(u and u.get("nickname","").casefold()==OWNER.casefold())
 def approved(u):return bool(u and u["status"]=="approved")
-def manager(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника"))
+def manager(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС"))
 def can_review(u):return manager(u)
 def require_user(req):
  u=me(req)
@@ -750,7 +750,7 @@ def role_action(uid:int,req:Request,role:str=Form(...)):
  actor=require_user(req)
  if not manager(actor):raise HTTPException(403,"Нет прав.")
  if role not in ROLES:raise HTTPException(400,"Неизвестная должность.")
- if role=="Куратор ОРЛС" and not (is_owner(actor) or actor["role"] in ("Начальник отдела","Заместитель начальника")):raise HTTPException(403,"Назначить куратора могут только владелец, заместитель или начальник отдела.")
+ if role=="Куратор ОРЛС" and not (is_owner(actor) or actor["role"] in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС")):raise HTTPException(403,"Назначить куратора могут только руководство или куратор ОРЛС.")
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target:raise HTTPException(404,"Сотрудник не найден.")
