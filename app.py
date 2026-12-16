@@ -1051,6 +1051,10 @@ def add_blacklist_entry(req:Request,nickname:str=Form(...),reason:str=Form(...),
  if not leadership_only(actor):raise HTTPException(403,"Управлять чёрным списком может только руководство.")
  nickname=nickname.strip()[:80];reason=reason.strip()[:1000];until_date=until_date.strip()[:10]
  if len(nickname)<2 or len(reason)<3:raise HTTPException(400,"Укажите ник и причину.")
+ try:
+  expiry=datetime.strptime(until_date,"%Y-%m-%d").date()
+  if expiry<datetime.now(timezone.utc).date():raise ValueError()
+ except ValueError:raise HTTPException(400,"Укажите корректную будущую дату снятия с ЧС.")
  stamp=now()
  with connect() as c:
   if DATABASE_URL:entry_id=c.execute("INSERT INTO blacklist_entries(nickname,reason,until_date,created,created_by,active) VALUES(?,?,?,?,?,TRUE) RETURNING id",(nickname,reason,until_date or None,stamp,actor["nickname"])).fetchone()["id"]
