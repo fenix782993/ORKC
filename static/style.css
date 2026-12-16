@@ -298,3 +298,15 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 .org-chain-link:before{content:"";height:2px;width:100%;background:linear-gradient(90deg,rgba(69,151,235,.35),#59b4ff,rgba(69,151,235,.35))}
 .org-chain-link span{position:absolute;width:8px;height:8px;border-radius:50%;background:#6fc4ff;box-shadow:0 0 13px #369dff}
 @media(max-width:760px){.org-chain-scroll{margin:0 -4px;width:calc(100% + 8px)}.org-chain-node{flex-basis:230px;min-width:230px;max-width:230px}.org-chain-link{flex-basis:28px}}
+
+/* ORLS: leadership on row one, instructors and trainees on row two */
+.org-chart-two-rows{display:flex;flex-direction:column;gap:0;width:100%;padding:10px 0 20px}
+.org-chart-two-rows .org-chain-scroll{overflow-x:auto}
+.org-chart-two-rows .org-chain{width:max-content;min-width:100%;justify-content:center;align-items:stretch}
+.org-chart-two-rows .org-chain-node{flex-basis:270px;min-width:270px;max-width:270px}
+.org-chart-two-rows .org-chain-link{flex-basis:44px}
+.org-row-connector{height:54px;position:relative;display:flex;justify-content:center;align-items:center}
+.org-row-connector:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;transform:translateX(-50%);background:linear-gradient(rgba(89,180,255,.65),rgba(89,180,255,.25))}
+.org-row-connector span{position:relative;z-index:1;width:10px;height:10px;border-radius:50%;background:#70c5ff;box-shadow:0 0 14px rgba(64,164,255,.75)}
+.org-chart-two-rows .org-second-scroll{border-top:1px solid rgba(89,153,218,.13);padding-top:18px}
+@media(max-width:760px){.org-chart-two-rows .org-chain{justify-content:flex-start}.org-chart-two-rows .org-chain-node{flex-basis:245px;min-width:245px;max-width:245px}.org-chart-two-rows .org-chain-link{flex-basis:30px}}
