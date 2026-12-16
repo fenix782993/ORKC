@@ -531,3 +531,63 @@ button:disabled{opacity:.58;cursor:not-allowed}
  .section-submit-foot button{width:100%;min-width:0}
  .section-submit-foot .batch-state{font-size:11px}
 }
+
+
+/* FENIX PREMIUM UI POLISH — reversible layer */
+:root{--ui-motion:cubic-bezier(.2,.75,.25,1);--ui-line:rgba(113,177,255,.18)}
+body{font-weight:700;font-style:italic}
+button,input,textarea,select{font:inherit;font-weight:700;font-style:italic}
+h1,h2,h3,h4,b,strong,.nav-item span,.section-tag{font-weight:900;font-style:italic}
+.nav-item i,.button-icon,.brand-mark,.phoenix-mark,.avatar,.icon-decorated .button-icon{font-style:normal}
+.nav-item{position:relative;overflow:hidden;transition:background .24s var(--ui-motion),border-color .24s var(--ui-motion),transform .2s var(--ui-motion),color .2s ease}
+.nav-item:before{content:"";position:absolute;left:0;top:15%;bottom:15%;width:3px;border-radius:0 5px 5px 0;background:linear-gradient(#ff6673,#e42b42);transform:scaleY(0);transition:transform .25s var(--ui-motion)}
+.nav-item.active{background:linear-gradient(90deg,rgba(224,48,68,.2),rgba(72,130,190,.09));border-color:rgba(255,86,105,.25);color:#fff;box-shadow:inset 0 0 22px rgba(225,46,67,.06)}
+.nav-item.active:before{transform:scaleY(1)}
+.nav-item:hover{transform:translateX(3px);background-color:rgba(100,160,220,.1)}
+.nav-item i{width:28px;height:28px;display:grid;place-items:center;flex:0 0 28px;border-radius:9px;background:rgba(118,174,231,.1);border:1px solid rgba(118,174,231,.14);font-size:15px;line-height:1}
+.nav-item.active i{color:#ff8995;background:rgba(231,53,74,.13);border-color:rgba(231,53,74,.28)}
+.nav-item em{transition:all .2s ease}
+.nav-item[data-page="requests"]:after{content:"";position:absolute;right:12px;top:10px;width:6px;height:6px;border-radius:50%;background:#ff6474;box-shadow:0 0 0 3px rgba(255,100,116,.12),0 0 12px rgba(255,80,100,.6);animation:request-pulse 2.2s ease-in-out infinite}
+@keyframes request-pulse{50%{box-shadow:0 0 0 6px rgba(255,100,116,0),0 0 15px rgba(255,80,100,.75)}}
+#sidebar{transition:width .28s var(--ui-motion),transform .28s var(--ui-motion)}
+.sidebar-compact{width:86px!important}
+.sidebar-compact .brand>div:last-child,.sidebar-compact .nav-title,.sidebar-compact .nav-item span,.sidebar-compact .nav-item em,.sidebar-compact .sidebar-bottom .phoenix-signature>div,.sidebar-compact .account-btn span,.sidebar-compact .compact-toggle-label{display:none!important}
+.sidebar-compact .brand{justify-content:center;padding-inline:8px}
+.sidebar-compact .nav-item{justify-content:center;padding:11px 8px}
+.sidebar-compact .nav-item i{margin:0}
+.sidebar-compact .nav-item[data-page="requests"]:after{right:17px;top:7px}
+.sidebar-compact .sidebar-bottom{align-items:center}
+.sidebar-compact .account-btn{justify-content:center;width:48px}
+.compact-toggle{display:flex;align-items:center;justify-content:center;gap:9px;width:calc(100% - 28px);margin:8px 14px 12px;padding:10px;border:1px solid var(--ui-line);border-radius:10px;background:rgba(100,160,220,.07);color:#a9c8e8;cursor:pointer;transition:all .2s ease}
+.compact-toggle:hover{border-color:rgba(255,91,112,.4);background:rgba(225,50,70,.1);color:#fff}
+.compact-toggle-icon{font-style:normal;font-size:17px;line-height:1}
+.page{animation:page-arrive .34s var(--ui-motion) both}
+@keyframes page-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.panel,.card,.stat-card,.reference-card,.person-card,.org-chain-node,.section-submit-card{transition:transform .24s var(--ui-motion),border-color .24s ease,box-shadow .24s ease}
+.panel:hover,.card:hover,.stat-card:hover,.reference-card:hover,.person-card:hover,.org-chain-node:hover,.section-submit-card:hover{transform:translateY(-3px);border-color:rgba(115,190,255,.32);box-shadow:0 15px 34px rgba(0,0,0,.2),0 0 22px rgba(80,160,235,.06)}
+button{transition:transform .16s var(--ui-motion),filter .2s ease,box-shadow .2s ease,border-color .2s ease}
+button:not(:disabled):active{transform:translateY(1px) scale(.975);filter:brightness(1.12)}
+.red-btn:hover,.primary-btn:hover{box-shadow:0 0 22px rgba(230,48,70,.2);filter:brightness(1.08)}
+.button-icon{width:17px;height:17px;object-fit:contain;flex:0 0 17px;filter:drop-shadow(0 0 5px rgba(105,180,255,.18))}
+.icon-decorated{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.modal{transition:opacity .22s ease}
+.modal:not(.hidden) .modal-card{animation:modal-arrive .28s var(--ui-motion) both}
+@keyframes modal-arrive{from{opacity:0;transform:translateY(12px) scale(.965)}to{opacity:1;transform:translateY(0) scale(1)}}
+#toast{right:22px;bottom:22px;opacity:0;transform:translateX(24px);transition:opacity .28s ease,transform .32s var(--ui-motion);box-shadow:0 12px 35px rgba(0,0,0,.28)}
+#toast.show{opacity:1;transform:translateX(0)}
+.page-loading{display:grid;gap:13px;padding-top:12px}
+.loading-line,.loading-card{position:relative;overflow:hidden;border:1px solid rgba(110,170,225,.1);border-radius:13px;background:linear-gradient(100deg,rgba(21,43,67,.48) 20%,rgba(75,112,150,.2) 42%,rgba(21,43,67,.48) 64%);background-size:220% 100%;animation:skeleton-wave 1.35s linear infinite}
+.loading-line{height:74px;width:72%}.loading-card{height:155px}.loading-card.short{height:95px;width:64%}
+.page-loading>span{color:#90abc8;font-size:10px}
+@keyframes skeleton-wave{to{background-position-x:-220%}}
+.org-chain-node{animation:org-node-in .45s var(--ui-motion) both}
+.org-chain-node:nth-child(3n+1){animation-delay:.04s}.org-chain-node:nth-child(3n+2){animation-delay:.1s}.org-chain-node:nth-child(3n){animation-delay:.16s}
+.org-chain-link:before{transform-origin:left;animation:org-line-in .55s var(--ui-motion) both}
+.org-chain-link span{animation:org-dot-in .5s ease both}
+.org-row-connector:before{transform-origin:top;animation:org-vertical-in .5s var(--ui-motion) both}
+@keyframes org-node-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes org-line-in{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes org-vertical-in{from{transform:translateX(-50%) scaleY(0)}to{transform:translateX(-50%) scaleY(1)}}
+@keyframes org-dot-in{0%{opacity:0;scale:.3}100%{opacity:1;scale:1}}
+@media(max-width:760px){.sidebar-compact{width:min(310px,86vw)!important}.sidebar-compact .brand>div:last-child,.sidebar-compact .nav-title,.sidebar-compact .nav-item span,.sidebar-compact .nav-item em,.sidebar-compact .sidebar-bottom .phoenix-signature>div,.sidebar-compact .account-btn span{display:initial!important}.compact-toggle{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
