@@ -909,7 +909,7 @@ def clear_admin_reprimands(req:Request):
 def admin_backup(req:Request):
  u=require_user(req)
  if not is_owner(u):raise HTTPException(403,"Резервную копию может выгрузить только владелец системы.")
- tables=("users","applications","audit","internship_tasks","media","handbook","program_config","reprimand_requests","notifications","employee_reprimands","disciplinary_tasks","role_history","employee_presence")
+ tables=("users","applications","audit","internship_tasks","media","handbook","program_config","reprimand_requests","notifications","employee_reprimands","disciplinary_tasks","role_history","employee_presence","blacklist_entries","achievements")
  stamp=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
  def stream_backup():
   compressor=zlib.compressobj(6,zlib.DEFLATED,31)
