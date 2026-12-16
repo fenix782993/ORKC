@@ -282,6 +282,12 @@ def register(req:Request,nickname:str=Form(...),password:str=Form(...),game_mask
   try:datetime.strptime(join_date,"%Y-%m-%d")
   except ValueError:raise HTTPException(400,"Некорректная дата вступления.")
  with connect() as c:
+  today=datetime.now(timezone.utc).date().isoformat()
+  c.execute("UPDATE blacklist_entries SET active=FALSE WHERE active=TRUE AND until_date IS NOT NULL AND until_date<=?",(today,))
+  blocked=c.execute("SELECT reason,until_date FROM blacklist_entries WHERE active=TRUE AND LOWER(nickname)=LOWER(?) AND (until_date IS NULL OR until_date>?) ORDER BY id DESC LIMIT 1",(nickname,today)).fetchone()
+  if blocked:
+   until_text=(" до "+str(blocked["until_date"])) if blocked["until_date"] else " без установленного срока"
+   raise HTTPException(403,"Регистрация запрещена: ник находится в чёрном списке"+until_text+". Причина: "+str(blocked["reason"]))
   try:
    existing=c.execute("SELECT id,status FROM users WHERE LOWER(nickname)=LOWER(?)",(nickname,)).fetchone()
    if existing:
@@ -718,7 +724,7 @@ def get_disciplinary(req:Request):
     elapsed=max(0,int((datetime.now(timezone.utc)-issued_at.astimezone(timezone.utc)).total_seconds()))
    except Exception:elapsed=0
    r["elapsed_hours"]=elapsed//3600;r["elapsed_days"]=elapsed//86400
- return {"items":rows,"can_issue":manager(u),"can_review":manager(u)}
+ return {"items":rows or [],"can_issue":manager(u),"can_review":manager(u)}
 @app.post("/api/disciplinary/{task_id}/submit")
 async def submit_disciplinary_task(task_id:int,req:Request,details:str=Form(""),photos:list[UploadFile]=File(...)):
  u=require_user(req)
