@@ -772,7 +772,8 @@ def employee_dossier(uid:int,req:Request):
   reprimands=[dict(x) for x in c.execute("SELECT id,article,details,issued_by,issued_at,due_at,status,cleared_at,cleared_by FROM employee_reprimands WHERE user_id=? ORDER BY id DESC",(uid,))]
   tasks=[dict(x) for x in c.execute("SELECT t.*,r.article FROM disciplinary_tasks t JOIN employee_reprimands r ON r.id=t.reprimand_id WHERE r.user_id=? ORDER BY t.id DESC",(uid,))]
   internship=[dict(x) for x in c.execute("SELECT category,task_no,title,status,submitted,reviewed,reviewed_by,review_note FROM internship_tasks WHERE user_id=? ORDER BY id DESC",(uid,))]
- return {"user":dict(target),"roles":roles,"presence":dict(presence) if presence else None,"reprimands":reprimands,"disciplinary_tasks":tasks,"internship":internship}
+  achievements=[dict(x) for x in c.execute("SELECT name,category,description,rarity,reason,created,created_by FROM achievements WHERE user_id=? ORDER BY id DESC",(uid,))]
+ return {"user":dict(target),"roles":roles,"presence":dict(presence) if presence else None,"reprimands":reprimands,"disciplinary_tasks":tasks,"internship":internship,"achievements":achievements}
 
 @app.get("/api/reprimands")
 def get_reprimands(req:Request):
@@ -1028,7 +1029,7 @@ if(PAGE==="auth")auth();else if(PAGE==="pending")pending();else if(USER&&USER.st
 
 
 def leadership_only(u):
- return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника"))
+ return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС"))
 @app.get("/api/blacklist")
 def get_blacklist(req:Request):
  u=require_user(req)
