@@ -1038,7 +1038,11 @@ def remove(uid:int,req:Request):
   if not t:raise HTTPException(404,"Не найден.")
   if is_owner(dict(t)):raise HTTPException(403,"Владельца нельзя снять.")
   if not is_owner(actor) and t["role"] in ("Начальник отдела","Заместитель начальника"):raise HTTPException(403,"Только владелец может снять руководство.")
-  c.execute("UPDATE users SET status='removed' WHERE id=?",(uid,));c.commit()
+  c.execute("UPDATE users SET status='removed' WHERE id=?",(uid,))
+  stamp=now()
+  leaders=c.execute("SELECT id FROM users WHERE status='approved' AND (role IN ('Начальник отдела','Заместитель начальника') OR lower(nickname)=lower(?))",(OWNER,)).fetchall()
+  for leader in leaders:c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(leader["id"],"Сотрудник исключён из ОРЛС",t["nickname"]+" снят с отдела пользователем "+actor["nickname"]+". История взысканий сохранена.","warning",stamp))
+  c.commit()
  audit(actor["nickname"],t["nickname"],"Сотрудник снят с отдела");vk_send("Снят с отдела: "+t["nickname"]+" · "+actor["nickname"]);return {"ok":True}
 @app.post("/vk/callback")
 async def vk_callback(req:Request):
