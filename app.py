@@ -150,7 +150,11 @@ def init():
    CREATE TABLE IF NOT EXISTS audit(id BIGSERIAL PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
    CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BYTEA NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
-   CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
+   CREATE TABLE IF NOT EXISTS notifications(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,body TEXT NOT NULL,kind TEXT DEFAULT 'info',created TEXT NOT NULL,read_at TEXT);
+CREATE TABLE IF NOT EXISTS employee_reprimands(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),article TEXT NOT NULL,details TEXT NOT NULL,issued_by TEXT NOT NULL,issued_at TEXT NOT NULL,due_at TEXT NOT NULL,status TEXT DEFAULT 'active',cleared_at TEXT,cleared_by TEXT);
+CREATE TABLE IF NOT EXISTS disciplinary_tasks(id BIGSERIAL PRIMARY KEY,reprimand_id BIGINT REFERENCES employee_reprimands(id) ON DELETE CASCADE,category TEXT NOT NULL,title TEXT NOT NULL,required INTEGER NOT NULL,approved INTEGER DEFAULT 0,status TEXT DEFAULT 'open',photos TEXT DEFAULT '[]',submitted TEXT,reviewed TEXT,reviewed_by TEXT,review_note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS role_history(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),old_role TEXT,new_role TEXT,changed_by TEXT,created TEXT);
+    CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
    CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
    CREATE INDEX IF NOT EXISTS idx_tasks_user ON internship_tasks(user_id);
@@ -168,7 +172,10 @@ def init():
    CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY,user_id INTEGER,status TEXT,created TEXT,decided TEXT,decided_by TEXT);
    CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor TEXT,target TEXT,action TEXT,details TEXT,created TEXT);
    CREATE TABLE IF NOT EXISTS internship_tasks(id INTEGER PRIMARY KEY,user_id INTEGER,category TEXT,task_no INTEGER,title TEXT,photo TEXT,status TEXT DEFAULT 'pending',review_note TEXT DEFAULT '',submitted TEXT,reviewed TEXT,reviewed_by TEXT,UNIQUE(user_id,category,task_no));
-   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);
+   CREATE TABLE IF NOT EXISTS media(id TEXT PRIMARY KEY,mime TEXT NOT NULL,data BLOB NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS handbook(id INTEGER PRIMARY KEY,content TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS program_config(id INTEGER PRIMARY KEY,criteria TEXT NOT NULL,updated TEXT,updated_by TEXT); CREATE TABLE IF NOT EXISTS reprimand_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),rank TEXT NOT NULL,details TEXT NOT NULL,photos TEXT NOT NULL,status TEXT DEFAULT 'pending',decision_note TEXT DEFAULT '',created TEXT,decided TEXT,decided_by TEXT);CREATE TABLE IF NOT EXISTS notifications(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,title TEXT NOT NULL,body TEXT NOT NULL,kind TEXT DEFAULT 'info',created TEXT NOT NULL,read_at TEXT);
+CREATE TABLE IF NOT EXISTS employee_reprimands(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),article TEXT NOT NULL,details TEXT NOT NULL,issued_by TEXT NOT NULL,issued_at TEXT NOT NULL,due_at TEXT NOT NULL,status TEXT DEFAULT 'active',cleared_at TEXT,cleared_by TEXT);
+CREATE TABLE IF NOT EXISTS disciplinary_tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,reprimand_id INTEGER REFERENCES employee_reprimands(id) ON DELETE CASCADE,category TEXT NOT NULL,title TEXT NOT NULL,required INTEGER NOT NULL,approved INTEGER DEFAULT 0,status TEXT DEFAULT 'open',photos TEXT DEFAULT '[]',submitted TEXT,reviewed TEXT,reviewed_by TEXT,review_note TEXT DEFAULT '');
+CREATE TABLE IF NOT EXISTS role_history(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),old_role TEXT,new_role TEXT,changed_by TEXT,created TEXT);
    """)
    c.execute("PRAGMA journal_mode=WAL")
    c.executescript("""
@@ -303,9 +310,35 @@ def session_info(req:Request):
  u=me(req)
  if not u:return {"user":None}
  return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u)}
-@app.get("/api/me")
+
+def notify_user(uid,title,body,kind="info"):
+ with connect() as c:
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,title,body,kind,now()))
+  c.commit()
+def disciplinary_criteria(role):
+ common=[("be","Провести базовые экзамены (БЭ)",5),("lectures_rank","Прочитать лекции рядовому составу",7),("lectures_ob","Прочитать лекции ОБ ППСП",7),("training_ob","Провести тренировки ОБ ППСП",6),("practice","Принять практики у рядовых",5)]
+ if role in ("Инструктор","Стажёр"):return common
+ if role=="Старший инструктор":return [("be","Провести базовые экзамены (БЭ)",4),("lectures_rank","Прочитать лекции рядовому составу",6),("lectures_ob","Прочитать лекции ОБ ППСП",6),("training_ob","Провести тренировки ОБ ППСП",4),("practice","Принять практики у рядовых",4),("reports","Проверить рапорты",15)]
+ if role=="Заместитель начальника":return [("reports","Проверить рапорты",15),("training_orls","Провести тренировки личному составу ОРЛС",3),("lectures_orls","Прочитать лекции личному составу ОРЛС",3),("recruitment","Провести наборы в ОРЛС",3)]
+ return common
+def process_deadlines():
+ stamp=now();today=datetime.now(timezone.utc).date().isoformat()
+ with connect() as c:
+  leaves=[dict(x) for x in c.execute("SELECT ep.user_id,u.nickname FROM employee_presence ep JOIN users u ON u.id=ep.user_id WHERE ep.activity_status='on_leave' AND ep.until_date IS NOT NULL AND ep.until_date<=?",(today,))]
+  for x in leaves:
+   c.execute("UPDATE employee_presence SET activity_status='active',until_date=NULL,note='',updated_by='Система',updated_at=? WHERE user_id=?",(stamp,x["user_id"]))
+   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Отпуск завершён","Срок отпуска истёк. Статус активности автоматически возвращён на «Активный».","success",stamp))
+   c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Отпуск завершён автоматически","Статус возвращён на активный",stamp))
+  expired=[dict(x) for x in c.execute("SELECT r.id,r.user_id,u.nickname FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.status='active' AND r.due_at<=?",(stamp,))]
+  for x in expired:
+   c.execute("UPDATE employee_reprimands SET status='expired' WHERE id=? AND status='active'",(x["id"],))
+   c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved'",(x["user_id"],))
+   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Срок выговора истёк","Выговор №"+str(x["id"])+" не был закрыт за 5 суток. Вы исключены из отдела.","danger",stamp))
+   c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Исключение за незакрытый выговор","Выговор №"+str(x["id"]),stamp))
+  c.commit()
+\n@app.get("/api/me")
 def get_me(req:Request):
- u=require_user(req);return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
+ u=require_user(req);process_deadlines();return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
 @app.post("/api/avatar")
 async def avatar(req:Request,image:UploadFile=File(...)):
  u=require_user(req);ext={"image/png":".png","image/jpeg":".jpg","image/webp":".webp","image/gif":".gif"}.get(image.content_type);data=await image.read(3*1024*1024+1)
@@ -620,7 +653,111 @@ def save_program(req:Request,criteria:str=Form(...)):
  audit(u["nickname"],"Программа стажировки","Изменены критерии",f"{len(sections)} разделов · {total_tasks} заданий · {total_photos} скриншотов")
  return {"ok":True,"sections":len(sections),"tasks":total_tasks,"screenshots":total_photos}
 
-@app.get("/api/reprimands")
+
+@app.get("/api/notifications")
+def get_notifications(req:Request):
+ u=require_user(req);process_deadlines()
+ with connect() as c:
+  items=[dict(x) for x in c.execute("SELECT id,title,body,kind,created,read_at FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 100",(u["id"],))]
+ return {"items":items,"unread":sum(1 for x in items if not x["read_at"])}
+@app.post("/api/notifications/{nid}/read")
+def read_notification(nid:int,req:Request):
+ u=require_user(req)
+ with connect() as c:c.execute("UPDATE notifications SET read_at=? WHERE id=? AND user_id=? AND read_at IS NULL",(now(),nid,u["id"]));c.commit()
+ return {"ok":True}
+@app.post("/api/notifications/read-all")
+def read_all_notifications(req:Request):
+ u=require_user(req)
+ with connect() as c:c.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL",(now(),u["id"]));c.commit()
+ return {"ok":True}
+@app.post("/api/admin/reprimands/issue")
+def issue_employee_reprimand(req:Request,uid:int=Form(...),article:str=Form(...),details:str=Form(...)):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Выдавать выговоры может только руководство.")
+ article=article.strip()[:80];details=details.strip()[:2000]
+ if len(article)<2 or len(details)<5:raise HTTPException(400,"Укажите статью ВУ и подробности нарушения.")
+ with connect() as c:
+  target=c.execute("SELECT id,nickname,role,status FROM users WHERE id=?",(uid,)).fetchone()
+  if not target or target["status"]!="approved":raise HTTPException(404,"Активный сотрудник не найден.")
+  issued=now();due=(datetime.now(timezone.utc)+__import__("datetime").timedelta(days=5)).isoformat()
+  if DATABASE_URL:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?) RETURNING id",(uid,article,details,actor["nickname"],issued,due)).fetchone()["id"]
+  else:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?)",(uid,article,details,actor["nickname"],issued,due)).lastrowid
+  for key,title,count in disciplinary_criteria(target["role"]):
+   c.execute("INSERT INTO disciplinary_tasks(reprimand_id,category,title,required) VALUES(?,?,?,?)",(rid,key,title,count))
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Вам выдан внутренний выговор","Статья ВУ: "+article+". Срок: 5 суток. Задания для снятия выговора доступны в разделе «Снятие выговора».","warning",issued))
+  c.commit()
+ audit(actor["nickname"],target["nickname"],"Выдан внутренний выговор","№"+str(rid)+" · "+article)
+ return {"ok":True,"id":rid,"due_at":due}
+@app.get("/api/disciplinary")
+def get_disciplinary(req:Request):
+ u=require_user(req);process_deadlines()
+ with connect() as c:
+  if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
+  else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
+  for r in rows:r["tasks"]=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(r["id"],))]
+ return {"items":rows,"can_issue":manager(u),"can_review":manager(u)}
+@app.post("/api/disciplinary/{task_id}/submit")
+async def submit_disciplinary_task(task_id:int,req:Request,details:str=Form(""),photos:list[UploadFile]=File(...)):
+ u=require_user(req)
+ if not 1<=len(photos)<=10:raise HTTPException(400,"Прикрепите от 1 до 10 фотографий.")
+ details=details.strip()[:2000]
+ paths=[];records=[];total=0
+ for photo in photos:
+  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read(8*1024*1024+1);total+=len(data)
+  if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Допустимы корректные JPG, PNG или WEBP до 8 МБ.")
+  if total>40*1024*1024:raise HTTPException(413,"Общий размер фото не должен превышать 40 МБ.")
+  name=secrets.token_hex(20)+ext
+  if DATABASE_URL:records.append((name,photo.content_type,data,now()))
+  else:await run_in_threadpool((UPLOADS/name).write_bytes,data)
+  paths.append("/media/"+name if DATABASE_URL else "/uploads/"+name)
+ with connect() as c:
+  task=c.execute("SELECT t.*,r.user_id,r.status AS reprimand_status,u.nickname FROM disciplinary_tasks t JOIN employee_reprimands r ON r.id=t.reprimand_id JOIN users u ON u.id=r.user_id WHERE t.id=?",(task_id,)).fetchone()
+  if not task or task["user_id"]!=u["id"]:raise HTTPException(404,"Задание не найдено.")
+  if task["reprimand_status"]!="active" or task["status"]=="approved":raise HTTPException(409,"Это задание уже закрыто.")
+  if DATABASE_URL:
+   for rec in records:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",rec)
+  c.execute("UPDATE disciplinary_tasks SET photos=?,status='pending',submitted=?,review_note=? WHERE id=?",(json.dumps(paths),now(),details,task_id))
+  managers=[x["id"] for x in c.execute("SELECT id FROM users WHERE status='approved' AND role IN ('Начальник отдела','Заместитель начальника','Куратор ОРЛС')")]
+  for mid in managers:c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(mid,"Отчёт по выговору на проверке",u["nickname"]+" отправил фотоотчёт: "+task["title"],"warning",now()))
+  c.commit()
+ audit(u["nickname"],u["nickname"],"Отправлен отчёт для снятия выговора",task["title"])
+ return {"ok":True}
+@app.post("/api/disciplinary/{task_id}/{decision}")
+def decide_disciplinary_task(task_id:int,decision:str,req:Request,note:str=Form("")):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Проверять отчёты может только руководство.")
+ if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
+ note=note.strip()[:500]
+ if decision=="reject" and len(note)<3:raise HTTPException(400,"Укажите причину отказа.")
+ with connect() as c:
+  t=c.execute("SELECT t.*,r.user_id,r.id reprimand_id,r.status reprimand_status,u.nickname FROM disciplinary_tasks t JOIN employee_reprimands r ON r.id=t.reprimand_id JOIN users u ON u.id=r.user_id WHERE t.id=?",(task_id,)).fetchone()
+  if not t or t["status"]!="pending" or t["reprimand_status"]!="active":raise HTTPException(409,"Отчёт уже обработан или выговор закрыт.")
+  if decision=="approve":
+   c.execute("UPDATE disciplinary_tasks SET approved=required,status='approved',reviewed=?,reviewed_by=?,review_note='' WHERE id=?",(now(),actor["nickname"],task_id))
+  else:c.execute("UPDATE disciplinary_tasks SET status='rejected',reviewed=?,reviewed_by=?,review_note=? WHERE id=?",(now(),actor["nickname"],note,task_id))
+  pending=c.execute("SELECT COUNT(*) n FROM disciplinary_tasks WHERE reprimand_id=? AND status!='approved'",(t["reprimand_id"],)).fetchone()["n"]
+  if decision=="approve" and pending==0:
+   c.execute("UPDATE employee_reprimands SET status='cleared',cleared_at=?,cleared_by=? WHERE id=? AND status='active'",(now(),actor["nickname"],t["reprimand_id"]))
+   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(t["user_id"],"Внутренний выговор снят","Все задания выполнены и одобрены руководством. Выговор №"+str(t["reprimand_id"])+" закрыт.","success",now()))
+  else:
+   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(t["user_id"],"Отчёт по выговору "+("одобрен" if decision=="approve" else "отклонён"),t["title"]+(" зачтено." if decision=="approve" else ". Причина: "+note),"info" if decision=="approve" else "warning",now()))
+  c.commit()
+ audit(actor["nickname"],t["nickname"],"Проверен отчёт по выговору",t["title"]+" · "+decision+((" · "+note) if note else ""))
+ return {"ok":True,"cleared":decision=="approve" and pending==0}
+@app.get("/api/dossier/{uid}")
+def employee_dossier(uid:int,req:Request):
+ actor=require_user(req)
+ if actor["id"]!=uid and not manager(actor):raise HTTPException(403,"Личное дело доступно владельцу и руководству.")
+ with connect() as c:
+  target=c.execute("SELECT id,nickname,game_mask,rank,role,status,avatar,join_date,created FROM users WHERE id=?",(uid,)).fetchone()
+  if not target:raise HTTPException(404,"Сотрудник не найден.")
+  roles=[dict(x) for x in c.execute("SELECT old_role,new_role,changed_by,created FROM role_history WHERE user_id=? ORDER BY id DESC",(uid,))]
+  presence=c.execute("SELECT * FROM employee_presence WHERE user_id=?",(uid,)).fetchone()
+  reprimands=[dict(x) for x in c.execute("SELECT id,article,details,issued_by,issued_at,due_at,status,cleared_at,cleared_by FROM employee_reprimands WHERE user_id=? ORDER BY id DESC",(uid,))]
+  tasks=[dict(x) for x in c.execute("SELECT t.*,r.article FROM disciplinary_tasks t JOIN employee_reprimands r ON r.id=t.reprimand_id WHERE r.user_id=? ORDER BY t.id DESC",(uid,))]
+  internship=[dict(x) for x in c.execute("SELECT category,task_no,title,status,submitted,reviewed,reviewed_by,review_note FROM internship_tasks WHERE user_id=? ORDER BY id DESC",(uid,))]
+ return {"user":dict(target),"roles":roles,"presence":dict(presence) if presence else None,"reprimands":reprimands,"disciplinary_tasks":tasks,"internship":internship}
+\n@app.get("/api/reprimands")
 def get_reprimands(req:Request):
  u=require_user(req)
  with connect() as c:
@@ -796,7 +933,7 @@ def role_action(uid:int,req:Request,role:str=Form(...)):
   if not target:raise HTTPException(404,"Сотрудник не найден.")
   if is_owner(dict(target)):raise HTTPException(403,"Должность владельца закреплена: Заместитель начальника.")
   if not is_owner(actor) and (target["role"] in ("Начальник отдела","Заместитель начальника") or role in ("Начальник отдела","Заместитель начальника")):raise HTTPException(403,"Руководство может менять только владелец.")
-  old=target["role"];c.execute("UPDATE users SET role=? WHERE id=?",(role,uid));c.commit()
+  old=target["role"];c.execute("INSERT INTO role_history(user_id,old_role,new_role,changed_by,created) VALUES(?,?,?,?,?)",(uid,old,role,actor["nickname"],now()));c.execute("UPDATE users SET role=? WHERE id=?",(role,uid));c.commit()
  audit(actor["nickname"],target["nickname"],"Изменена должность",old+" → "+role)
  vk_send("Изменение должности: "+target["nickname"]+" · "+old+" → "+role+" · "+actor["nickname"]);return {"ok":True}
 @app.post("/api/admin/user/{uid}/remove")
