@@ -212,3 +212,36 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 .org-tree-chart .org-person-info small{font-size:9px}
 @media(max-width:900px){.org-tree-chart .org-branches{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:30px}.org-tree-chart .org-branch-line{width:50%;margin-left:25%}.org-tree-chart .org-trunk{margin-left:75%}}
 @media(max-width:600px){.org-tree-chart .org-top-branch{grid-template-columns:1fr;gap:24px}.org-tree-chart .org-leader-card:after{display:none}.org-tree-chart .org-trunk{height:18px;margin:0 auto}.org-tree-chart .org-branch-line{width:2px;height:18px;margin:0 auto}.org-tree-chart .org-branches{grid-template-columns:1fr;gap:22px}.org-tree-chart .org-branches>.org-group:before{top:-22px;height:22px}.org-tree-chart .org-leader-card{padding:14px}}
+
+
+/* Refined ORLS org chart: curator beside chief, branches report to chief */
+.org-chart{display:grid;grid-template-columns:minmax(230px,.78fr) minmax(0,2fr);gap:26px;align-items:start;padding:12px 4px 24px}
+.org-curator-side{position:relative;padding-top:0}
+.org-command-side{position:relative;min-width:0}
+.org-chart .org-leader-card{position:relative;min-width:0;padding:22px 20px;border:1px solid rgba(91,166,255,.27);border-radius:18px;background:radial-gradient(ellipse at 12% 0%,rgba(47,126,210,.18),transparent 58%),linear-gradient(145deg,rgba(10,34,61,.98),rgba(4,15,29,.98));box-shadow:0 15px 38px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.045)}
+.org-chart .org-curator{border-color:rgba(94,169,255,.3)}
+.org-chart .org-chief{border-color:rgba(224,173,94,.34);background:radial-gradient(ellipse at 12% 0%,rgba(199,139,55,.15),transparent 58%),linear-gradient(145deg,rgba(48,35,22,.75),rgba(13,19,28,.98))}
+.org-kicker{font-size:9px;font-weight:900;letter-spacing:.2em;color:#7899ba;margin-bottom:9px}
+.org-chart .org-chief .org-kicker{color:#d4a45e}
+.org-chart .org-title{font-size:13px;font-weight:900;letter-spacing:.12em;color:#b9dcff}
+.org-chart .org-chief .org-title{color:#f3d19a}
+.org-chart .org-leader-card .muted{margin:7px 0 15px;font-size:10px}
+.org-chart .org-person{padding:11px 10px;border-color:rgba(117,169,221,.17);background:rgba(3,13,25,.64)}
+.org-chart .org-person:hover{border-color:rgba(91,169,255,.58);transform:translateY(-1px)}
+.org-chart .org-person em{font-size:8px;color:#7ebaff}
+.org-chart .org-vacant{padding:13px;border:1px dashed rgba(134,168,202,.24);border-radius:11px;color:#8198b1;font-size:11px}
+.org-connector{height:30px;width:2px;margin:0 auto;background:linear-gradient(rgba(215,165,91,.75),rgba(81,151,224,.65));position:relative}
+.org-branches{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;padding-top:19px}
+.org-branches:before{content:"";position:absolute;left:12.5%;right:12.5%;top:0;height:2px;background:rgba(89,153,218,.48);border-radius:2px}
+.org-branches>.org-group{position:relative;min-width:0;margin:0;padding:15px 12px;border:1px solid rgba(89,153,218,.2);border-radius:14px;background:linear-gradient(155deg,rgba(8,29,52,.96),rgba(3,14,27,.98));box-shadow:0 9px 25px rgba(0,0,0,.13)}
+.org-branches>.org-group:before{content:"";position:absolute;left:50%;top:-20px;height:19px;border-left:2px solid rgba(89,153,218,.48)}
+.org-branches>.org-group .org-title{font-size:10px;line-height:1.5;letter-spacing:.06em;color:#c5def7}
+.org-branches>.org-group .org-title b{float:right;color:#80baff}
+.org-branches>.org-group .muted{min-height:26px;margin:5px 0 12px;font-size:9px}
+.org-branches .org-people{gap:7px}
+.org-branches .org-person{padding:9px 8px;gap:7px}
+.org-branches .org-person em{display:none}
+.org-branches .org-person-info b{font-size:10px}
+.org-branches .org-person-info small{font-size:8px;line-height:1.4}
+@media(max-width:1050px){.org-chart{grid-template-columns:minmax(190px,.65fr) minmax(0,1.8fr);gap:15px}.org-branches{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:27px}.org-branches:before{left:25%;right:25%}}
+@media(max-width:650px){.org-chart{grid-template-columns:1fr;gap:15px}.org-chart .org-leader-card{padding:16px}.org-connector{height:22px}.org-branches{grid-template-columns:1fr;gap:24px;padding-top:0}.org-branches:before{display:none}.org-branches>.org-group:before{top:-24px;height:23px}.org-branches .org-person{padding:10px}.org-branches .org-person em{display:none}}
