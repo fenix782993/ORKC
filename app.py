@@ -16,7 +16,7 @@ ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,timeout=8,kwargs={"row_factory":dict_row,"prepare_threshold":None}) if DATABASE_URL else None
-ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела"]
+ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Куратор ОРЛС"]
 DEFAULT_TASK_SECTIONS=[{"name":"Экзамены","title":"Провести базовый экзамен","count":5,"screenshots":2},{"name":"Лекции","title":"Провести лекцию для рядового состава","count":3,"screenshots":2},{"name":"Практики задержания","title":"Провести практику задержания","count":2,"screenshots":2}]
 def program_config():
  with connect() as c:r=c.execute("SELECT criteria FROM program_config WHERE id=1").fetchone()
@@ -776,6 +776,7 @@ def role_action(uid:int,req:Request,role:str=Form(...)):
  actor=require_user(req)
  if not manager(actor):raise HTTPException(403,"Нет прав.")
  if role not in ROLES:raise HTTPException(400,"Неизвестная должность.")
+ if role=="Куратор ОРЛС" and not (is_owner(actor) or actor["role"] in ("Начальник отдела","Заместитель начальника")):raise HTTPException(403,"Назначить куратора могут только владелец, заместитель или начальник отдела.")
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target:raise HTTPException(404,"Сотрудник не найден.")
