@@ -187,3 +187,28 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 
 /* Classic vertical org chart layout */
 .org-leader-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch}.org-leader-card{min-width:0}.org-leader-card .org-title{font-size:12px;letter-spacing:.08em}.org-list{display:flex;flex-direction:column;gap:14px;margin-top:16px}.org-list .org-group{width:100%}.org-people{display:flex;flex-direction:column;gap:8px}.org-person{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 14px;border:1px solid rgba(110,150,190,.16);border-radius:11px;background:rgba(8,19,34,.72);color:inherit;cursor:pointer;transition:border-color .18s,background .18s}.org-person:hover{border-color:rgba(80,160,255,.55);background:rgba(18,42,68,.8)}.org-person .avatar,.org-person img{flex:0 0 auto}.org-vacant{padding:12px;color:#8294aa;font-size:12px;border:1px dashed rgba(130,160,190,.22);border-radius:10px}@media(max-width:700px){.org-leader-row{grid-template-columns:1fr}.org-person{padding:10px}.org-person em{font-size:7px}}
+
+
+/* Branching personnel org chart */
+.org-tree-chart{position:relative;padding:8px 4px 18px;overflow:visible}
+.org-tree-chart .org-root{position:relative;max-width:920px;margin:0 auto}
+.org-tree-chart .org-top-branch{display:grid;grid-template-columns:1fr 1fr;gap:26px;position:relative;align-items:stretch}
+.org-tree-chart .org-leader-card{position:relative;min-width:0;padding:18px;border:1px solid rgba(73,158,255,.3);border-radius:16px;background:linear-gradient(145deg,rgba(11,43,77,.94),rgba(4,17,34,.97));box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035)}
+.org-tree-chart .org-leader-card:after{content:"";position:absolute;left:50%;bottom:-27px;height:27px;border-left:2px solid rgba(76,157,255,.55)}
+.org-tree-chart .org-curator:after{display:none}
+.org-tree-chart .org-title{font-weight:900;letter-spacing:.1em}
+.org-tree-chart .org-curator .org-title{color:#8dc7ff}
+.org-tree-chart .org-chief .org-title{color:#f1c477}
+.org-tree-chart .org-trunk{height:24px;width:2px;margin:0 calc(25% - 1px) 0 75%;background:linear-gradient(rgba(76,157,255,.55),rgba(76,157,255,.55));}
+.org-tree-chart .org-branch-line{height:2px;width:75%;margin:0 0 0 12.5%;background:rgba(76,157,255,.5);position:relative}
+.org-tree-chart .org-branches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start;padding-top:0}
+.org-tree-chart .org-branches>.org-group{position:relative;min-width:0;margin:0;padding:15px 13px;border:1px solid rgba(76,157,255,.2);border-radius:13px;background:linear-gradient(160deg,rgba(8,31,56,.92),rgba(3,14,28,.96));}
+.org-tree-chart .org-branches>.org-group:before{content:"";position:absolute;left:50%;top:-17px;height:17px;border-left:2px solid rgba(76,157,255,.5)}
+.org-tree-chart .org-branches>.org-group .org-title{font-size:11px;line-height:1.45;color:#b9dfff}
+.org-tree-chart .org-branches>.org-group .muted{font-size:10px;min-height:28px}
+.org-tree-chart .org-person{padding:9px 10px;gap:8px}
+.org-tree-chart .org-person em{display:none}
+.org-tree-chart .org-person-info b{font-size:11px}
+.org-tree-chart .org-person-info small{font-size:9px}
+@media(max-width:900px){.org-tree-chart .org-branches{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:30px}.org-tree-chart .org-branch-line{width:50%;margin-left:25%}.org-tree-chart .org-trunk{margin-left:75%}}
+@media(max-width:600px){.org-tree-chart .org-top-branch{grid-template-columns:1fr;gap:24px}.org-tree-chart .org-leader-card:after{display:none}.org-tree-chart .org-trunk{height:18px;margin:0 auto}.org-tree-chart .org-branch-line{width:2px;height:18px;margin:0 auto}.org-tree-chart .org-branches{grid-template-columns:1fr;gap:22px}.org-tree-chart .org-branches>.org-group:before{top:-22px;height:22px}.org-tree-chart .org-leader-card{padding:14px}}
