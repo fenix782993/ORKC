@@ -384,6 +384,7 @@ def update_presence(uid:int,req:Request,activity_status:str=Form(...),until_date
   c.execute("INSERT INTO employee_presence(user_id,activity_status,until_date,note,updated_by,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET activity_status=excluded.activity_status,until_date=excluded.until_date,note=excluded.note,updated_by=excluded.updated_by,updated_at=excluded.updated_at",(uid,activity_status,until_date,note,actor["nickname"],now()))
   c.commit()
  old_label=(old["activity_status"] if old else "active")
+ if activity_status=="on_leave" and old_label!="on_leave":notify_user(uid,"Вам оформлен отпуск","Отпуск до "+until_date+(". "+note if note else "")+". По окончании срока статус активности вернётся автоматически.","info")
  audit(actor["nickname"],target["nickname"],"Изменён статус активности",old_label+" → "+activity_status+((" до "+until_date) if until_date else "")+(("; "+note) if note else ""))
  return {"ok":True}
 
@@ -891,7 +892,7 @@ def clear_admin_reprimands(req:Request):
 def admin_backup(req:Request):
  u=require_user(req)
  if not is_owner(u):raise HTTPException(403,"Резервную копию может выгрузить только владелец системы.")
- tables=("users","applications","audit","internship_tasks","media","handbook","program_config","reprimand_requests")
+ tables=("users","applications","audit","internship_tasks","media","handbook","program_config","reprimand_requests","notifications","employee_reprimands","disciplinary_tasks","role_history","employee_presence")
  stamp=datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
  def stream_backup():
   compressor=zlib.compressobj(6,zlib.DEFLATED,31)
