@@ -158,43 +158,27 @@ function closedPage(status){const rejected=status==='rejected';$('#app').innerHT
 let reprimandWizard={step:0,rank:'',details:'',photos:[]};
 async function renderReprimands(){
  try{
-  const d=await api('/api/reprimands');if(currentPage!=='reprimands')return;
-  const cards=(d.items||[]).map(x=>'<article class="panel pad"><div class="ref-title"><div><h3>'+esc(x.nickname||user.nickname)+'</h3><p class="muted">Звание: '+esc(x.rank)+' · '+time(x.created)+'</p></div><span class="badge '+(x.status==='approved'?'ok':x.status==='pending'?'warn':'')+'">'+(x.status==='approved'?'ВЫГОВОР СНЯТ':x.status==='pending'?'НА РАССМОТРЕНИИ':'ОТКЛОНЕНО')+'</span></div><p>'+esc(x.details)+'</p>'+(x.decision_note?'<p class="reject-note">Комментарий: '+esc(x.decision_note)+'</p>':'')+'<div class="review-photo-grid">'+(x.photos||[]).map((p,i)=>'<a target="_blank" rel="noopener" href="'+esc(p)+'"><img style="width:100%;max-height:190px;object-fit:cover;border-radius:10px" src="'+esc(p)+'" alt="Фиксация '+(i+1)+'"></a>').join('')+'</div>'+(d.can_review&&x.status==='pending'?'<input class="input" id="rnote'+x.id+'" placeholder="Причина отказа (при отклонении)"><div class="actions"><button class="red-btn" data-reprimand-decision="'+x.id+'|approve">СНЯТЬ ВЫГОВОР</button><button class="ghost-btn" data-reprimand-decision="'+x.id+'|reject">ОТКЛОНИТЬ</button></div>':'')+(isOwner()?'<div class="actions"><button class="ghost-btn danger" data-delete-reprimand="'+x.id+'">УДАЛИТЬ ЗАПИСЬ</button></div>':'')+'</article>').join('');
-  let form='';
-  if(!d.can_review){
-   const step=reprimandWizard.step;
-   const steps=['Звание','Описание выполненных критериев','Фотофиксация'];
-   const progress=steps.map((x,i)=>'<span class="review-wizard-step '+(i===step?'active':i<step?'done':'')+'">'+(i<step?'✓':i+1)+' · '+x+'</span>').join('');
-   let pane='';
-   if(step===0)pane='<label>Ваше звание<input class="input" id="reprimandRank" maxlength="60" value="'+esc(reprimandWizard.rank)+'" placeholder="Например: Старший сержант"></label><p class="muted">Укажите ваше актуальное звание.</p>';
-   if(step===1)pane='<label>Описание выполненных критериев<textarea class="input" id="reprimandDetails" rows="7" maxlength="3000" placeholder="Подробно опишите, какие требования для снятия выговора выполнены.">'+esc(reprimandWizard.details)+'</textarea></label><p class="muted">От 5 до 3000 символов.</p>';
-   if(step===2)pane='<label class="upload-tile"><span class="upload-icon">＋</span><b>Выбрать скриншоты</b><small>JPG, PNG или WEBP · от 1 до 10 файлов · до 8 МБ каждый</small><input id="reprimandPhotos" type="file" accept="image/png,image/jpeg,image/webp" multiple></label><div class="batch-state" id="reprimandFileState">'+reprimandWizard.photos.length+' из 10 фото выбрано</div><div id="reprimandFileNames" class="upload-file">'+esc(reprimandWizard.photos.map(f=>f.name).join(', '))+'</div>';
-   form='<div class="panel pad"><div class="section-head"><h3>Подача заявления на снятие выговора</h3><span class="badge">ШАГ '+(step+1)+' / 3</span></div><p class="muted">Заполните заявление поэтапно. Отправка произойдёт только на последнем шаге.</p><div class="review-wizard-steps">'+progress+'</div><div class="review-criterion-panel">'+pane+'</div><div class="wizard-nav"><button class="ghost-btn" id="reprimandPrev" '+(step===0?'disabled':'')+'>НАЗАД</button><button class="red-btn" id="reprimandNext">'+(step===2?'ОТПРАВИТЬ НА ПРОВЕРКУ':'ДАЛЕЕ →')+'</button></div></div>';
-  }
-  const ownerTools=isOwner()?'<div class="actions"><button class="ghost-btn danger" id="clearReprimands">ОЧИСТИТЬ ЖУРНАЛ ВЫГОВОРОВ</button></div>':'';
-  $('#app').innerHTML=shell('ДИСЦИПЛИНА / ОРЛС','Снятие внутреннего выговора','Заявки проверяет только начальник или заместитель.',form+'<div class="panel pad"><div class="section-head"><h2>История выговоров</h2>'+ownerTools+'</div>'+(cards||'<div class="empty">Записей пока нет.</div>')+'</div>');
-  $$('[data-reprimand-decision]').forEach(button=>button.onclick=()=>{const [id,decision]=button.dataset.reprimandDecision.split('|');decideReprimand(Number(id),decision)});
-  $$('[data-delete-reprimand]').forEach(button=>button.onclick=async()=>{const id=Number(button.dataset.deleteReprimand);if(!confirm('Удалить запись №'+id+' и связанные скриншоты из журнала?'))return;button.disabled=true;try{await api('/api/admin/reprimands/'+id,{method:'DELETE'});toast('Запись и её скриншоты удалены');await renderReprimands()}catch(e){toast(e.message);button.disabled=false}});
-  if(!d.can_review){
-   const prev=$('#reprimandPrev'),next=$('#reprimandNext'),rank=$('#reprimandRank'),details=$('#reprimandDetails'),photos=$('#reprimandPhotos');
-   if(prev)prev.onclick=()=>{if(reprimandWizard.step>0){if(rank)reprimandWizard.rank=rank.value;if(details)reprimandWizard.details=details.value;reprimandWizard.step--;renderReprimands()}};
-   if(photos)photos.onchange=()=>{const files=[...photos.files];if(files.length<1||files.length>10){toast('Выберите от 1 до 10 скриншотов');photos.value='';return}reprimandWizard.photos=files;const state=$('#reprimandFileState'),names=$('#reprimandFileNames');if(state)state.textContent=files.length+' из 10 фото выбрано';if(names)names.textContent=files.map(f=>f.name).join(', ')};
-   if(next)next.onclick=async()=>{
-    if(reprimandWizard.step===0){reprimandWizard.rank=rank?.value.trim()||'';if(reprimandWizard.rank.length<2)return toast('Укажите звание (минимум 2 символа)');reprimandWizard.step=1;return renderReprimands()}
-    if(reprimandWizard.step===1){reprimandWizard.details=details?.value.trim()||'';if(reprimandWizard.details.length<5)return toast('Опишите выполненные критерии (минимум 5 символов)');reprimandWizard.step=2;return renderReprimands()}
-    if(!reprimandWizard.photos.length)return toast('Прикрепите от 1 до 10 скриншотов');
-    if(!confirm('Отправить заявление на снятие внутреннего выговора?'))return;
-    const data=new FormData();data.append('rank',reprimandWizard.rank);data.append('details',reprimandWizard.details);reprimandWizard.photos.forEach(f=>data.append('photos',f));
-    next.disabled=true;next.textContent='ОТПРАВКА…';
-    try{await api('/api/reprimands',{method:'POST',body:data});reprimandWizard={step:0,rank:'',details:'',photos:[]};toast('Заявление отправлено на проверку');await renderReprimands()}
-    catch(e){toast(e.message);next.disabled=false;next.textContent='ПОВТОРИТЬ ОТПРАВКУ'}
-   };
-  }
-  if($('#clearReprimands'))$('#clearReprimands').onclick=async()=>{if(!confirm('Полностью очистить журнал заявок на снятие выговоров? Это действие нельзя отменить.'))return;try{await api('/api/admin/reprimands',{method:'DELETE'});toast('Журнал выговоров очищен');await renderReprimands()}catch(e){toast(e.message)}};
+  const d=await api('/api/disciplinary');if(currentPage!=='reprimands')return;
+  const issue=d.can_issue?'<div class="panel pad"><div class="section-head"><h2>Выдать внутренний выговор</h2><span class="badge">РУКОВОДСТВО</span></div><label>Сотрудник<select class="input" id="disciplinaryUser"><option value="">Выберите сотрудника</option></select></label><label>Статья ВУ<input class="input" id="disciplinaryArticle" maxlength="80" placeholder="Например: 3.1 ВУ"></label><label>Подробности нарушения<textarea class="input" id="disciplinaryDetails" rows="3" maxlength="2000" placeholder="Опишите нарушение и требования руководства"></textarea></label><button class="red-btn" id="issueDisciplinary">ВЫДАТЬ ВЫГОВОР · 5 СУТОК</button></div>':'';
+  const people=d.can_issue?await api('/api/roster'):null;
+  const cards=(d.items||[]).map(r=>{
+   const tasks=(r.tasks||[]).map(t=>{
+    const photos=(JSON.parse(t.photos||'[]')).map((p,i)=>'<a class="review-photo" target="_blank" rel="noopener" href="'+esc(p)+'"><img src="'+esc(p)+'" alt="Фото '+(i+1)+'"><b>Фото '+(i+1)+'</b></a>').join('');
+    const submit=user.id===r.user_id&&r.status==='active'&&t.status!=='approved'?'<div class="panel pad"><p class="muted">Прикрепите фотофиксацию выполнения критерия. Можно добавить пояснение.</p><textarea class="input" id="discNote'+t.id+'" rows="2" placeholder="Комментарий к отчёту"></textarea><label class="upload-tile"><span class="upload-icon">＋</span><b>Прикрепить фотографии</b><small>JPG / PNG / WEBP · до 10 файлов</small><input type="file" id="discPhotos'+t.id+'" accept="image/png,image/jpeg,image/webp" multiple></label><button class="red-btn" data-disc-submit="'+t.id+'">ОТПРАВИТЬ НА ПРОВЕРКУ</button></div>':'';
+    const review=d.can_review&&t.status==='pending'?'<div class="actions"><input class="input" id="discReviewNote'+t.id+'" placeholder="Причина отказа (если отклонить)"><button class="red-btn" data-disc-review="'+t.id+'|approve">ОДОБРИТЬ</button><button class="ghost-btn" data-disc-review="'+t.id+'|reject">ОТКЛОНИТЬ</button></div>':'';
+    return '<div class="review-task-block"><div class="review-task-title"><b>'+esc(t.title)+'</b><span class="badge '+(t.status==='approved'?'ok':t.status==='pending'?'warn':'')+'">'+(t.status==='approved'?'ЗАЧТЕНО':t.status==='pending'?'НА ПРОВЕРКЕ':t.status==='rejected'?'НУЖНА ПОВТОРНАЯ ПОДАЧА':'ОЖИДАЕТ')+'</span></div><p class="muted">Выполнено: '+t.approved+' / '+t.required+(t.review_note?' · '+esc(t.review_note):'')+'</p><div class="review-photo-grid">'+photos+'</div>'+submit+review+'</div>';
+   }).join('');
+   const pct=(r.tasks||[]).length?Math.round(r.tasks.filter(t=>t.status==='approved').length/r.tasks.length*100):0;
+   return '<article class="panel pad"><div class="section-head"><div><h2>'+esc(r.nickname)+'</h2><p class="muted">Статья ВУ: '+esc(r.article)+' · Выдал: '+esc(r.issued_by)+'</p><p class="muted">'+esc(r.details)+'</p><small>Выдан: '+time(r.issued_at)+' · Срок до: '+time(r.due_at)+'</small></div><span class="badge '+(r.status==='cleared'?'ok':r.status==='active'?'warn':'')+'">'+(r.status==='cleared'?'СНЯТ':r.status==='active'?'ДЕЙСТВУЕТ':r.status==='expired'?'СРОК ИСТЁК':'ЗАКРЫТ')+'</span></div><div class="progress"><i style="width:'+pct+'%"></i></div><p class="muted">Прогресс снятия: '+pct+'%</p>'+tasks+'</article>';
+  }).join('');
+  $('#app').innerHTML=shell('ДИСЦИПЛИНА / ОРЛС','Внутренние выговоры','Система назначает задания по должности. Сотрудник прикладывает фото, руководство проверяет каждый критерий.',issue+'<div class="panel pad"><div class="section-head"><h2>История выговоров</h2><button class="ghost-btn" id="refreshDisc">ОБНОВИТЬ</button></div>'+(cards||'<div class="empty">Активных и архивных выговоров пока нет.</div>')+'</div>');
+  if(people){const sel=$('#disciplinaryUser');(people.people||[]).filter(p=>p.status==='approved').forEach(p=>sel.insertAdjacentHTML('beforeend','<option value="'+p.id+'">'+esc(p.nickname)+' · '+esc(p.role)+'</option>'));}
+  $('#refreshDisc').onclick=renderReprimands;
+  if($('#issueDisciplinary'))$('#issueDisciplinary').onclick=async()=>{const data=formData({uid:$('#disciplinaryUser').value,article:$('#disciplinaryArticle').value,details:$('#disciplinaryDetails').value});try{await api('/api/admin/reprimands/issue',{method:'POST',body:data});toast('Выговор выдан, задания назначены');renderReprimands()}catch(e){toast(e.message)}};
+  $$('[data-disc-submit]').forEach(b=>b.onclick=async()=>{const id=b.dataset.discSubmit,files=[...($('#discPhotos'+id)?.files||[])];if(!files.length||files.length>10)return toast('Прикрепите от 1 до 10 фотографий');const fd=new FormData();fd.append('details',$('#discNote'+id)?.value||'');files.forEach(f=>fd.append('photos',f));b.disabled=true;try{await api('/api/disciplinary/'+id+'/submit',{method:'POST',body:fd});toast('Фотоотчёт отправлен руководству');renderReprimands()}catch(e){toast(e.message);b.disabled=false}});
+  $$('[data-disc-review]').forEach(b=>b.onclick=async()=>{const [id,decision]=b.dataset.discReview.split('|');try{const result=await api('/api/disciplinary/'+id+'/'+decision,{method:'POST',body:formData({note:$('#discReviewNote'+id)?.value||''})});toast(result.cleared?'Все критерии одобрены — выговор снят':'Решение сохранено');renderReprimands()}catch(e){toast(e.message)}});
  }catch(e){toast(e.message)}
 }
-async function decideReprimand(id,decision){try{await api('/api/reprimands/'+id+'/'+decision,{method:'POST',body:formData({note:$('#rnote'+id)?.value||''})});toast(decision==='approve'?'Выговор снят':'Заявка отклонена');renderReprimands()}catch(e){toast(e.message)}}
-
 async function renderActivity(){
  if(!isManager()){toast('Раздел доступен руководству');return navPage('home')}
  try{
