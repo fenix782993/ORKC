@@ -346,7 +346,8 @@ def update_presence(uid:int,req:Request,activity_status:str=Form(...),until_date
  old_label=(old["activity_status"] if old else "active")
  audit(actor["nickname"],target["nickname"],"Изменён статус активности",old_label+" → "+activity_status+((" до "+until_date) if until_date else "")+(("; "+note) if note else ""))
  return {"ok":True}
-\n@app.get("/api/roster")
+
+@app.get("/api/roster")
 def roster(req:Request):
  u=require_user(req)
  with connect() as c:
