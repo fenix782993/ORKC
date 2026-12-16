@@ -763,7 +763,7 @@ def decide_disciplinary_task(task_id:int,decision:str,req:Request,note:str=Form(
 @app.get("/api/dossier/{uid}")
 def employee_dossier(uid:int,req:Request):
  actor=require_user(req)
- if actor["id"]!=uid and not manager(actor):raise HTTPException(403,"Личное дело доступно владельцу и руководству.")
+ if actor.get("status")!="approved":raise HTTPException(403,"Личные дела доступны только сотрудникам отдела.")
  with connect() as c:
   target=c.execute("SELECT id,nickname,game_mask,rank,role,status,avatar,join_date,created FROM users WHERE id=?",(uid,)).fetchone()
   if not target:raise HTTPException(404,"Сотрудник не найден.")
