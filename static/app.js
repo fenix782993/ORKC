@@ -2,7 +2,8 @@ async function renderStructure(){try{const d=await api('/api/roster');if(current
 let user=null,owner=false,currentPage='home',internshipData=null,rosterData=[];
 const ROLES=['Стажёр','Инструктор','Старший инструктор','Заместитель начальника','Начальник отдела','Куратор ОРЛС'];
 const CATEGORIES=[{name:'Экзамены',count:5,subtitle:'Провести пять базовых экзаменов',icon:'✦'},{name:'Лекции',count:3,subtitle:'Провести три лекции для рядового состава',icon:'▤'},{name:'Практики задержания',count:2,subtitle:'Провести две практики задержания',icon:'◈'}];
-const canManagePresence=()=>!!user&&user.status==='approved'&&(isOwner()||['Начальник отдела','Заместитель начальника'].includes(user.role));\nconst isOwner=()=>owner||user?.nickname==='Fenix_Rudcov';
+const canManagePresence=()=>!!user&&user.status==='approved'&&(isOwner()||['Начальник отдела','Заместитель начальника'].includes(user.role));
+const isOwner=()=>owner||user?.nickname==='Fenix_Rudcov';
 const isManager=()=>!!user&&(isOwner()||['Начальник отдела','Заместитель начальника','Куратор ОРЛС'].includes(user.role));
 const canReview=()=>isManager();
 const internshipSectionLabel=section=>{
