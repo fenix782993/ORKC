@@ -220,7 +220,7 @@ async function renderManagement(){
   $$('[data-presence-profile]').forEach(btn=>btn.onclick=()=>personDossier(btn.dataset.presenceProfile));
  }catch(e){toast(e.message)}
 }
-\nasync function renderPage()async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
+async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
 let internshipDraftFiles={};
 let internshipWizardFiles={};
 let internshipWizardIndex=0;
