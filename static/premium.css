@@ -112,7 +112,7 @@ body:before{background:linear-gradient(90deg,rgba(13,5,25,.78),rgba(19,5,31,.52)
 @media(prefers-reduced-motion:no-preference){.panel,.person-card,.nav-item,.red-btn,.account-btn{transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}.person-card:hover{transform:translateY(-2px);border-color:#e879f977!important}}
 
 
-/* FINAL FIX: full-viewport supplied background, intact profile avatars, compact cursor */
+/* FINAL FIX: full-viewport supplied background and intact profile avatars */
 html,body{min-height:100%;background:transparent!important}
 body{min-height:100vh;position:relative;isolation:isolate;background:transparent!important}
 body:before{content:"";position:fixed!important;inset:0!important;width:100vw;height:100vh;z-index:-1!important;pointer-events:none!important;background-image:linear-gradient(90deg,rgba(3,8,20,.68),rgba(3,8,20,.42)),url("/assets/police-background.jpg")!important;background-position:center center!important;background-size:cover!important;background-repeat:no-repeat!important;background-attachment:fixed!important;filter:none!important;animation:none!important}
@@ -120,9 +120,6 @@ body:before{content:"";position:fixed!important;inset:0!important;width:100vw;he
 .avatar{background-image:url("/assets/default-avatar.jpg")!important;background-size:cover!important;background-position:center!important;position:relative!important;overflow:hidden!important}
 .avatar img{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;display:block!important}
 #app .avatar{flex-shrink:0}
-html,body,body *{cursor:var(--amazing-cursor),auto!important}
-a,button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],summary,.upload-tile{cursor:var(--amazing-cursor),pointer!important}
-input,textarea,select,[contenteditable="true"]{cursor:var(--amazing-cursor),text!important}
 
 /* PHOENIX visual identity */
 .phoenix-signature{display:flex;align-items:center;gap:11px;padding:13px 12px;margin-bottom:10px;border:1px solid rgba(255,72,91,.22);border-radius:14px;background:linear-gradient(120deg,rgba(110,13,35,.22),rgba(20,25,45,.36));}
@@ -130,10 +127,6 @@ input,textarea,select,[contenteditable="true"]{cursor:var(--amazing-cursor),text
 .phoenix-signature b,.phoenix-top{font-weight:900;letter-spacing:.24em;background:linear-gradient(90deg,#fff,#ff6c7b,#c5a0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .phoenix-signature b{font-size:13px}.phoenix-signature small{display:block;margin-top:3px;font-size:8px;letter-spacing:.16em;color:#91a2bb}
 .phoenix-top{font-size:13px;text-shadow:0 0 18px rgba(255,48,74,.22)}
-:root{--amazing-cursor:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M5 3 L5 28 L12 21 L17 28 L21 25 L16 19 L27 19 Z%27 fill=%27%23000%27 stroke=%27%23ff101b%27 stroke-width=%272.4%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") 1 1;}
-html,body,body *{cursor:var(--amazing-cursor),auto!important}
-a,button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],summary,.upload-tile{cursor:var(--amazing-cursor),pointer!important}
-input,textarea,select,[contenteditable="true"]{cursor:var(--amazing-cursor),text!important}
 
 
 /* FULL BLEED BACKGROUND: extend the supplied photo beneath the sidebar too */
