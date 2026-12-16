@@ -616,3 +616,26 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
  cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M2 1.2 2 12.4 5.1 9.5 7.1 14.7 9.1 13.9 7 8.8 11.1 8.5Z' fill='%23eafaff' stroke='%2300baff' stroke-width='1.15' stroke-linejoin='round'/%3E%3C/svg%3E") 2 1,auto!important
 }
 @media(max-width:760px){html,body,button,a,[role="button"],input,select,textarea{cursor:auto!important}}
+
+/* Employee activity status and leadership dashboard */
+.presence-chip{display:inline-flex;align-items:center;width:max-content;padding:4px 9px;border:1px solid currentColor;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.07em;white-space:nowrap}
+.presence-active{color:#72dca8;background:rgba(65,190,130,.1)}
+.presence-low{color:#e8bd69;background:rgba(232,189,105,.1)}
+.presence-leave{color:#79caff;background:rgba(80,170,235,.1)}
+.presence-inactive{color:#f08c98;background:rgba(220,90,110,.1)}
+.presence-until{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.person-presence{margin-top:7px}
+.management-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.management-stats .panel{display:flex;flex-direction:column;gap:5px}
+.management-stats b{font-size:25px}.management-stats small{color:var(--muted)}
+.management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.management-person{min-width:0;padding:15px;border:1px solid var(--line,rgba(130,170,210,.16));border-radius:15px;background:rgba(255,255,255,.025)}
+.management-person-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.management-person-head .person-main{flex:1;min-width:120px}
+.management-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.management-fields label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--muted)}
+.management-fields label:last-child{grid-column:1/-1}
+.management-fields [hidden]{display:none}
+.management-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.management-actions button{flex:1}
+@media(max-width:760px){.management-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.management-grid{grid-template-columns:1fr}.management-fields{grid-template-columns:1fr}.management-fields label:last-child{grid-column:auto}}
