@@ -336,7 +336,7 @@ def process_deadlines():
    c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Срок выговора истёк","Выговор №"+str(x["id"])+" не был закрыт за 5 суток. Вы исключены из отдела.","danger",stamp))
    c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Исключение за незакрытый выговор","Выговор №"+str(x["id"]),stamp))
   c.commit()
-\n@app.get("/api/me")
+@app.get("/api/me")
 def get_me(req:Request):
  u=require_user(req);process_deadlines();return {"user":{k:u.get(k) for k in ("id","nickname","game_mask","role","status","avatar","join_date","created")},"owner":is_owner(u),"internship":progress(u["id"])}
 @app.post("/api/avatar")
