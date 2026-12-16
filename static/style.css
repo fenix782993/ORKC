@@ -354,3 +354,17 @@ html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/
 .blacklist-form{display:grid;grid-template-columns:1fr 1.2fr 150px 150px auto;gap:10px;align-items:end}.blacklist-form label{display:grid;gap:6px;font-size:10px;color:#aebbd0}.blacklist-form input,.blacklist-form textarea{min-width:0}.blacklist-entry{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 @media(max-width:1050px){.blacklist-form{grid-template-columns:1fr 1fr}.sidebar{width:224px!important}.content{margin-left:224px!important}}
 @media(max-width:760px){.sidebar{width:260px!important}.content{margin-left:0!important}.discipline-time-head,.discipline-time-row{grid-template-columns:minmax(90px,1fr) minmax(55px,.7fr) 48px 48px;gap:5px;padding-left:4px;padding-right:4px}.discipline-time-head{font-size:7px}.discipline-person{font-size:10px}.discipline-article{font-size:9px}.discipline-time-value b{font-size:11px}.blacklist-form{grid-template-columns:1fr}}
+
+/* Final navigation cleanup: keep supplied asset icons, remove decorative icon bubbles. */
+.sidebar{width:214px!important;padding:14px 10px!important}
+.content{margin-left:214px!important}
+#nav .nav-item{min-height:42px!important;padding:7px 8px!important;grid-template-columns:30px minmax(0,1fr) 17px!important;gap:7px!important}
+#nav .nav-item>i{width:28px!important;height:28px!important;flex:0 0 28px!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+#nav .nav-item>i img{width:25px!important;height:25px!important;filter:none!important;object-fit:contain!important}
+#nav .nav-item.active>i{border:0!important;background:transparent!important}
+#nav .nav-item.active>i img{filter:none!important}
+#nav .nav-item span{font-size:10.5px!important;line-height:1.18!important}
+.discipline-time-head,.discipline-time-row{grid-template-columns:minmax(105px,1.3fr) minmax(55px,.8fr) 48px 48px;gap:6px}
+.discipline-time-row{white-space:nowrap}
+@media(max-width:1100px){.sidebar{width:214px!important}.content{margin-left:214px!important}}
+@media(max-width:760px){.sidebar{width:248px!important}.content{margin-left:0!important}}
