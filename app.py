@@ -710,7 +710,14 @@ def get_disciplinary(req:Request):
  with connect() as c:
   if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
   else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
-  for r in rows:r["tasks"]=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(r["id"],))]
+  for r in rows:
+   r["tasks"]=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(r["id"],))]
+   try:
+    issued_at=datetime.fromisoformat(str(r["issued_at"]).replace("Z","+00:00"))
+    if issued_at.tzinfo is None:issued_at=issued_at.replace(tzinfo=timezone.utc)
+    elapsed=max(0,int((datetime.now(timezone.utc)-issued_at.astimezone(timezone.utc)).total_seconds()))
+   except Exception:elapsed=0
+   r["elapsed_hours"]=elapsed//3600;r["elapsed_days"]=elapsed//86400
  return {"items":rows,"can_issue":manager(u),"can_review":manager(u)}
 @app.post("/api/disciplinary/{task_id}/submit")
 async def submit_disciplinary_task(task_id:int,req:Request,details:str=Form(""),photos:list[UploadFile]=File(...)):
@@ -1032,8 +1039,11 @@ def leadership_only(u):
  return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС"))
 @app.get("/api/blacklist")
 def get_blacklist(req:Request):
- u=require_user(req)
- with connect() as c:rows=[dict(x) for x in c.execute("SELECT * FROM blacklist_entries ORDER BY active DESC,created DESC LIMIT 500")]
+ u=require_user(req);today=datetime.now(timezone.utc).date().isoformat()
+ with connect() as c:
+  c.execute("UPDATE blacklist_entries SET active=FALSE WHERE active=TRUE AND until_date IS NOT NULL AND until_date<=?",(today,))
+  rows=[dict(x) for x in c.execute("SELECT * FROM blacklist_entries ORDER BY active DESC,created DESC LIMIT 500")]
+  c.commit()
  return {"items":rows,"can_manage":leadership_only(u)}
 @app.post("/api/admin/blacklist")
 def add_blacklist_entry(req:Request,nickname:str=Form(...),reason:str=Form(...),until_date:str=Form("")):
