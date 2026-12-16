@@ -265,7 +265,16 @@ async function reviewTask(id,decision){try{await api('/api/internship/'+id+'/'+d
 const ROLE_COLORS={"Куратор ОРЛС":"#75C5FF","Начальник отдела":"#F1C77E","Заместитель начальника":"#C8ADFF","Стажёр":"#91D9B2","Инструктор":"#70C9E8","Старший инструктор":"#F29BC1"};
 const roleColor=role=>ROLE_COLORS[role]||'#EAF2FF';
 const roleName=(nickname,role)=>'<b class="role-name" style="--role-color:'+roleColor(role)+'">'+esc(nickname)+'</b>';
-async function renderRoster(){try{const d=await api('/api/roster');if(currentPage!=='roster')return;rosterData=d.people;const rows=rosterData.filter(p=>p.status==='approved').map(p=>`<button class="person-card" data-person="${p.id}">${avatarHtml(p)}<div class="person-main">${roleName(p.nickname,p.role)}<small>${esc(p.game_mask||'—')} · ${esc(p.role)}</small><small>Дата вступления: ${date(p.join_date)}</small><div class="person-presence">${presenceHtml(p)}</div></div></button>`).join('');$('#app').innerHTML=shell('ПЕРСОНАЛ / СОСТАВ','Личный состав','Карточки сотрудников отдела и дата вступления.',`<div class="panel pad"><div class="section-head"><h2>Сотрудники отдела</h2><span class="badge">${rosterData.filter(p=>p.status==='approved').length} человек</span></div><div class="person-grid">${rows||'<div class="empty">Состав пока пуст.</div>'}</div></div>`);$$('[data-person]').forEach(x=>x.onclick=()=>personDossier(x.dataset.person))}catch(e){toast(e.message)}}
+async function renderRoster(){
+ try{
+  const d=await api('/api/roster');if(currentPage!=='roster')return;rosterData=Array.isArray(d?.people)?d.people:[];
+  const active=rosterData.filter(p=>p.status==='approved'),former=rosterData.filter(p=>p.status==='removed');
+  const rows=active.map(p=>'<button class="person-card" data-person="'+p.id+'">'+avatarHtml(p)+'<div class="person-main">'+roleName(p.nickname,p.role)+'<small>'+esc(p.game_mask||'—')+' · '+esc(p.role)+'</small><small>Дата вступления: '+date(p.join_date)+'</small><div class="person-presence">'+presenceHtml(p)+'</div></div></button>').join('');
+  const archive=isManager()?'<section class="panel pad former-staff-panel"><div class="section-head"><div><h2>Архив бывших сотрудников</h2><p class="muted">Личные дела и выговоры исключённых сотрудников сохраняются.</p></div><span class="badge">'+former.length+'</span></div>'+(former.map(p=>'<button class="request-row former-staff-row" data-person="'+p.id+'"><div><b>'+esc(p.nickname)+'</b><small>'+esc(p.role||'Должность не указана')+' · Исключён из отдела</small></div><span class="badge danger">АРХИВ</span></button>').join('')||'<div class="empty">Архив пуст.</div>')+'</section>':'';
+  $('#app').innerHTML=shell('ПЕРСОНАЛ / СОСТАВ','Личный состав','Карточки действующих сотрудников и дата вступления.','<div class="panel pad"><div class="section-head"><h2>Сотрудники отдела</h2><span class="badge">'+active.length+' человек</span></div><div class="person-grid">'+(rows||'<div class="empty">Состав пока пуст.</div>')+'</div></div>'+archive);
+  Array.from(document.querySelectorAll('[data-person]')).forEach(x=>x.onclick=()=>personDossier(x.dataset.person));
+ }catch(e){console.error('renderRoster failed',e);toast(e.message)}
+}
 async function personDossier(id){
  try{
   const pair=await Promise.all([api('/api/roster'),api('/api/dossier/'+id)]),roster=pair[0],dossier=pair[1];
