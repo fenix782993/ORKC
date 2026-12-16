@@ -124,14 +124,21 @@ def valid_image(data,mime):
  return False
 def audit(actor,target,action,details=""):
  with connect() as c:c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",(actor,target,action,details,now()));c.commit()
-def vk_send(message,keyboard=None):
- if not TOKEN or not PEER:return
+def vk_send_to(peer_id,message,keyboard=None):
+ if not TOKEN or not peer_id:return
  try:
-  d={"peer_id":int(PEER),"message":message,"random_id":secrets.randbelow(2147483647),"access_token":TOKEN,"v":"5.199"}
+  d={"peer_id":int(peer_id),"message":message,"random_id":secrets.randbelow(2147483647),"access_token":TOKEN,"v":"5.199"}
   if keyboard:d["keyboard"]=json.dumps(keyboard,ensure_ascii=False)
   result=requests.post("https://api.vk.com/method/messages.send",data=d,timeout=12).json()
-  if "error" in result:log.error("VK API error: %s",result["error"])
- except Exception:log.exception("VK send failed")
+  if "error" in result:
+   log.error("VK API error: %s",result["error"])
+   return False
+  return True
+ except Exception:
+  log.exception("VK send failed")
+  return False
+def vk_send(message,keyboard=None):
+ return vk_send_to(PEER,message,keyboard)
 def vk_keyboard(aid):
  return {"inline":True,"buttons":[[{"action":{"type":"callback","label":"Одобрить","payload":json.dumps({"cmd":"approve","id":aid})},"color":"positive"},{"action":{"type":"callback","label":"Отклонить","payload":json.dumps({"cmd":"reject","id":aid})},"color":"negative"}]]}
 def init():
@@ -808,9 +815,20 @@ async def vk_callback(req:Request):
  b=await req.json()
  event_type=b.get("type")
  if event_type=="confirmation":return Response(content=VK_CONFIRM,media_type="text/plain")
+ if not VK_SECRET or not hmac.compare_digest(str(b.get("secret","")),VK_SECRET):
+  raise HTTPException(403,"VK callback secret is not configured or is invalid")
+ o=b.get("object",{})
+ if event_type=="message_new":
+  msg=o.get("message",o)
+  text_msg=str(msg.get("text","")).strip().lower()
+  peer_id=msg.get("peer_id")
+  if text_msg in ("/start","start","начать"):
+   await run_in_threadpool(vk_send_to,peer_id,"ОРЛС на связи! ✅\nVK-бот работает, сообщения принимает.\n\nДля проверки отправь: тест")
+  elif text_msg=="тест":
+   await run_in_threadpool(vk_send_to,peer_id,"Тест успешен ✅ Бот получил твоё сообщение и ответил.")
+  return "ok"
  if event_type=="message_event":
-  if not VK_SECRET or not hmac.compare_digest(str(b.get("secret","")),VK_SECRET):raise HTTPException(403,"VK callback secret is not configured or is invalid")
-  o=b.get("object",{});p=o.get("payload",{})
+  p=o.get("payload",{})
   try:
    p=json.loads(p) if isinstance(p,str) else p;sender=str(o.get("user_id",""))
    if not VK_ADMIN_IDS or sender not in VK_ADMIN_IDS:raise HTTPException(403,"VK user is not authorized")
