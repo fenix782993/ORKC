@@ -202,7 +202,7 @@ async function renderActivity(){
 
 const presenceMeta={active:{label:'АКТИВНЫЙ',cls:'presence-active'},low_activity:{label:'МАЛОАКТИВНЫЙ',cls:'presence-low'},on_leave:{label:'В ОТПУСКЕ',cls:'presence-leave'},inactive:{label:'НЕАКТИВНЫЙ',cls:'presence-inactive'}};
 function presenceHtml(p){const s=presenceMeta[p.activity_status]||presenceMeta.active;return '<span class="presence-chip '+s.cls+'">'+s.label+'</span>'+(p.activity_status==='on_leave'&&p.activity_until?'<small class="presence-until">До '+date(p.activity_until)+'</small>':'')}
-async function renderManagement(){
+async function renderManagementBase(){
  if(!canManagePresence()){toast('Панель доступна только руководству');return navPage('home')}
  try{
   const d=await api('/api/roster');if(currentPage!=='management')return;rosterData=d.people.filter(p=>p.status==='approved');
@@ -214,7 +214,7 @@ async function renderManagement(){
   $$('[data-presence-profile]').forEach(btn=>btn.onclick=()=>personDossier(btn.dataset.presenceProfile));
  }catch(e){toast(e.message)}
 }
-async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'notifications':return renderNotifications();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
+async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'issue-reprimand':return renderIssueReprimand();case'blacklist':return renderBlacklist();case'notifications':return renderNotifications();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
 let internshipDraftFiles={};
 let internshipWizardFiles={};
 let internshipWizardIndex=0;
@@ -371,3 +371,38 @@ document.addEventListener('DOMContentLoaded',()=>{roleObserver.observe(document.
 
 window.reviewTask=reviewTask;window.decideApp=decideApp;window.promoteTrainee=promoteTrainee;
 document.addEventListener('DOMContentLoaded',()=>{installCompactMenu();modalBind();bindNav();boot()});
+
+
+async function renderIssueReprimand(){
+ try{
+  const d=await api('/api/disciplinary');if(currentPage!=='issue-reprimand')return;
+  if(!d.can_issue){toast('Недостаточно прав');return navPage('home')}
+  const people=await api('/api/roster');
+  const opts=(people.people||[]).filter(x=>x.status==='approved').map(x=>'<option value="'+x.id+'">'+esc(x.nickname)+' · '+esc(x.role)+'</option>').join('');
+  $('#app').innerHTML=shell('ДИСЦИПЛИНА / РУКОВОДСТВО','Выдать выговор','Укажите сотрудника, статью ВУ и обстоятельства нарушения. Срок на снятие — 5 суток.','<div class="panel pad"><label>Сотрудник<select class="input" id="issueDiscUser"><option value="">Выберите сотрудника</option>'+opts+'</select></label><label>Статья ВУ<input class="input" id="issueDiscArticle" maxlength="80" placeholder="Например: 3.1 ВУ"></label><label>Причина и описание нарушения<textarea class="input" id="issueDiscDetails" rows="4" maxlength="2000"></textarea></label><button class="red-btn" id="issueDiscSubmit">ВЫДАТЬ ВЫГОВОР</button></div>');
+  $('#issueDiscSubmit').onclick=async()=>{try{await api('/api/admin/reprimands/issue',{method:'POST',body:formData({uid:$('#issueDiscUser').value,article:$('#issueDiscArticle').value,details:$('#issueDiscDetails').value})});toast('Выговор выдан. Сотруднику назначены задания на 5 суток.');navPage('reprimands')}catch(e){toast(e.message)}};
+ }catch(e){toast(e.message)}
+}
+async function renderBlacklist(){
+ try{
+  const d=await api('/api/blacklist');if(currentPage!=='blacklist')return;
+  const form=d.can_manage?'<div class="blacklist-form"><label>Ник сотрудника<input id="blNick" maxlength="80" placeholder="Игровой ник"></label><label>Причина<textarea id="blReason" maxlength="1000" placeholder="Причина внесения"></textarea></label><label>До даты<input id="blUntil" type="date"></label><button class="red-btn" id="blAdd">ДОБАВИТЬ</button></div>':'';
+  const rows=(d.items||[]).map(x=>'<article class="blacklist-entry"><div class="blacklist-mark">⊘</div><div class="blacklist-details"><b>'+esc(x.nickname)+'</b><p>'+esc(x.reason)+'</p><small>Добавил: '+esc(x.created_by)+' · '+time(x.created)+(x.until_date?' · До: '+esc(x.until_date):'')+' · '+(x.active?'АКТИВЕН':'ЗАКРЫТ')+'</small></div>'+(d.can_manage&&x.active?'<button class="ghost-btn" data-bl-close="'+x.id+'">ЗАКРЫТЬ ЗАПИСЬ</button>':'')+'</article>').join('');
+  $('#app').innerHTML=shell('КАДРОВЫЙ КОНТРОЛЬ','Чёрный список','Список лиц, ограниченных к вступлению в подразделение.','<div class="panel pad"><div class="blacklist-head"><div><h3>Чёрный список ОРЛС</h3><p>История записей сохраняется даже после закрытия.</p></div><span class="badge">'+(d.items||[]).filter(x=>x.active).length+' АКТИВНЫХ</span></div>'+form+'<div class="blacklist-list">'+(rows||'<div class="empty">Записей пока нет.</div>')+'</div></div>');
+  if($('#blAdd'))$('#blAdd').onclick=async()=>{try{await api('/api/admin/blacklist',{method:'POST',body:formData({nickname:$('#blNick').value,reason:$('#blReason').value,until_date:$('#blUntil').value})});toast('Запись добавлена');renderBlacklist()}catch(e){toast(e.message)}};
+  $$('[data-bl-close]').forEach(b=>b.onclick=async()=>{try{await api('/api/admin/blacklist/'+b.dataset.blClose+'/close',{method:'POST'});toast('Запись закрыта');renderBlacklist()}catch(e){toast(e.message)}});
+ }catch(e){toast(e.message)}
+}
+async function renderManagement(){
+ await renderManagementBase();
+ if(currentPage!=='management'||!canManagePresence())return;
+ try{
+  const people=await api('/api/roster'),d=await api('/api/achievements');
+  const opts=(people.people||[]).filter(x=>x.status==='approved').map(x=>'<option value="'+x.id+'">'+esc(x.nickname)+' · '+esc(x.role)+'</option>').join('');
+  const names=(d.catalog||[]).map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+' · '+esc(x.category)+'</option>').join('');
+  const panel=document.createElement('section');panel.className='panel pad achievement-panel';
+  panel.innerHTML='<div class="section-head"><h2>Выдача достижений</h2><span class="badge">РУКОВОДСТВО</span></div><p class="muted">Награды выдаются руководством и сохраняются в истории сотрудника.</p><div class="achievement-form"><label>Сотрудник<select class="input" id="achUser"><option value="">Выберите сотрудника</option>'+opts+'</select></label><label>Достижение<select class="input" id="achName"><option value="">Выберите награду</option>'+names+'</select></label><label>Основание награждения<textarea class="input" id="achReason" rows="2" maxlength="1000"></textarea></label><button class="red-btn" id="achGive">ВЫДАТЬ ДОСТИЖЕНИЕ</button></div>';
+  $('#app').appendChild(panel);
+  $('#achGive').onclick=async()=>{try{await api('/api/admin/achievements',{method:'POST',body:formData({uid:$('#achUser').value,name:$('#achName').value,reason:$('#achReason').value})});toast('Достижение выдано и сохранено в истории');renderManagement()}catch(e){toast(e.message)}};
+ }catch(e){toast(e.message)}
+}
