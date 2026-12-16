@@ -310,3 +310,25 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 .org-row-connector span{position:relative;z-index:1;width:10px;height:10px;border-radius:50%;background:#70c5ff;box-shadow:0 0 14px rgba(64,164,255,.75)}
 .org-chart-two-rows .org-second-scroll{border-top:1px solid rgba(89,153,218,.13);padding-top:18px}
 @media(max-width:760px){.org-chart-two-rows .org-chain{justify-content:flex-start}.org-chart-two-rows .org-chain-node{flex-basis:245px;min-width:245px;max-width:245px}.org-chart-two-rows .org-chain-link{flex-basis:30px}}
+
+/* Sidebar: consistent vector icon set and compact icon alignment */
+.sidebar .nav-item{grid-template-columns:34px minmax(0,1fr) 25px;min-height:44px}
+.sidebar .nav-item>i{width:28px;height:28px;display:grid;place-items:center;font-size:0;font-style:normal;color:currentColor}
+.sidebar .nav-item>i svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block;opacity:.94}
+.sidebar .nav-item.active>i svg{filter:drop-shadow(0 0 5px rgba(255,48,72,.4))}
+.sidebar.compact{width:78px!important;padding:20px 10px!important}
+.sidebar.compact .brand{justify-content:center;padding:4px 0 24px}
+.sidebar.compact .brand>div:last-child,.sidebar.compact .nav-title,.sidebar.compact .nav-item span,.sidebar.compact .nav-item em,.sidebar.compact .online>div,.sidebar.compact .account-btn span{display:none!important}
+.sidebar.compact .nav-item{grid-template-columns:1fr;justify-items:center;padding:10px 6px}
+.sidebar.compact~.content{margin-left:78px!important}
+.sidebar.compact .nav-item>i{width:34px;height:34px}
+.org-person-info b{display:block;font-weight:900}
+.org-person-info b.role-curator{color:#66c5ff!important;text-shadow:0 0 12px rgba(70,175,255,.2)}
+.org-person-info b.role-head{color:#f0c16d!important;text-shadow:0 0 12px rgba(240,193,109,.2)}
+.org-person-info b.role-deputy{color:#c2a0ff!important;text-shadow:0 0 12px rgba(174,133,255,.2)}
+.org-person-info b.role-senior{color:#6ee6c0!important}
+.org-person-info b.role-instructor{color:#75aaff!important}
+.org-person-info b.role-trainee{color:#c3cedc!important}
+/* Small desktop pointer inspired by the supplied cursor artwork */
+html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M3 1.5 18.2 15l-6.1.6 3.1 5-2.8 1.4-3.1-5.3-4.1 4.5z' fill='%238b1234' stroke='%23f5d7e1' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,auto}
+@media(max-width:760px){html,body,button,a,[role="button"],input,select,textarea{cursor:auto}}
