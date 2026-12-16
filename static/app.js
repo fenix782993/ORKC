@@ -131,7 +131,8 @@ let reprimandWizard={step:0,rank:'',details:'',photos:[]};
 async function renderReprimands(){
  try{
   const d=await api('/api/disciplinary');if(currentPage!=='reprimands')return;
-  const cards=(d.items||[]).map(r=>{
+  const items=Array.isArray(d?.items)?d.items:[];
+  const cards=items.map(r=>{
    const tasks=(Array.isArray(r.tasks)?r.tasks:[]).map(t=>{
     let parsedPhotos=[];try{const value=JSON.parse(t.photos||'[]');parsedPhotos=Array.isArray(value)?value:[]}catch(e){parsedPhotos=[]}const photos=parsedPhotos.map((p,i)=>'<a class="review-photo" target="_blank" rel="noopener" href="'+esc(p)+'"><img src="'+esc(p)+'" alt="Фото '+(i+1)+'"><b>Фото '+(i+1)+'</b></a>').join('');
     const submit=user.id===r.user_id&&r.status==='active'&&t.status!=='approved'?'<div class="panel pad"><p class="muted">Прикрепите фотофиксацию выполнения критерия. Можно добавить пояснение.</p><textarea class="input" id="discNote'+t.id+'" rows="2" placeholder="Комментарий к отчёту"></textarea><label class="upload-tile"><span class="upload-icon">＋</span><b>Прикрепить фотографии</b><small>JPG / PNG / WEBP · до 10 файлов</small><input type="file" id="discPhotos'+t.id+'" accept="image/png,image/jpeg,image/webp" multiple></label><button class="red-btn" data-disc-submit="'+t.id+'">ОТПРАВИТЬ НА ПРОВЕРКУ</button></div>':'';
@@ -146,8 +147,8 @@ async function renderReprimands(){
   $('#app').innerHTML=shell('ДИСЦИПЛИНА / ОРЛС','Снятие выговора','Сотрудник выполняет задания и прикладывает фотоотчёты. На снятие даётся 5 суток.',managerClock+'<div class="panel pad"><div class="section-head"><h2>История выговоров</h2><button class="ghost-btn" id="refreshDisc">ОБНОВИТЬ</button></div>'+(cards||'<div class="empty">Активных и архивных выговоров пока нет.</div>')+'</div>');
 
   $('#refreshDisc').onclick=renderReprimands;
-  Array.from($('[data-disc-submit]')||[]).forEach(b=>b.onclick=async()=>{const id=b.dataset.discSubmit,files=[...($('#discPhotos'+id)?.files||[])];if(!files.length||files.length>10)return toast('Прикрепите от 1 до 10 фотографий');const fd=new FormData();fd.append('details',$('#discNote'+id)?.value||'');files.forEach(f=>fd.append('photos',f));b.disabled=true;try{await api('/api/disciplinary/'+id+'/submit',{method:'POST',body:fd});toast('Фотоотчёт отправлен руководству');renderReprimands()}catch(e){toast(e.message);b.disabled=false}});
-  Array.from($('[data-disc-review]')||[]).forEach(b=>b.onclick=async()=>{const [id,decision]=b.dataset.discReview.split('|');try{const result=await api('/api/disciplinary/'+id+'/'+decision,{method:'POST',body:formData({note:$('#discReviewNote'+id)?.value||''})});toast(result.cleared?'Все критерии одобрены — выговор снят':'Решение сохранено');renderReprimands()}catch(e){toast(e.message)}});
+  $('[data-disc-submit]').forEach(b=>b.onclick=async()=>{const id=b.dataset.discSubmit,files=[...($('#discPhotos'+id)?.files||[])];if(!files.length||files.length>10)return toast('Прикрепите от 1 до 10 фотографий');const fd=new FormData();fd.append('details',$('#discNote'+id)?.value||'');files.forEach(f=>fd.append('photos',f));b.disabled=true;try{await api('/api/disciplinary/'+id+'/submit',{method:'POST',body:fd});toast('Фотоотчёт отправлен руководству');renderReprimands()}catch(e){toast(e.message);b.disabled=false}});
+  $('[data-disc-review]').forEach(b=>b.onclick=async()=>{const [id,decision]=b.dataset.discReview.split('|');try{const result=await api('/api/disciplinary/'+id+'/'+decision,{method:'POST',body:formData({note:$('#discReviewNote'+id)?.value||''})});toast(result.cleared?'Все критерии одобрены — выговор снят':'Решение сохранено');renderReprimands()}catch(e){toast(e.message)}});
  }catch(e){toast(e.message)}
 }
 async function renderNotifications(){
