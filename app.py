@@ -580,32 +580,6 @@ def save_program(req:Request,criteria:str=Form(...)):
  audit(u["nickname"],"Программа стажировки","Изменены критерии",f"{len(sections)} разделов · {total_tasks} заданий · {total_photos} скриншотов")
  return {"ok":True,"sections":len(sections),"tasks":total_tasks,"screenshots":total_photos}
 
-@app.get("/api/handbook")
-def get_handbook(req:Request):
- u=require_user(req)
- with connect() as c:row=c.execute("SELECT content,updated,updated_by FROM handbook WHERE id=1").fetchone()
- raw=row["content"] if row and row["content"] else DEFAULT_HANDBOOK
- try:
-  sections=json.loads(raw)
-  if not isinstance(sections,dict):raise ValueError("Invalid handbook structure")
- except Exception:sections=json.loads(DEFAULT_HANDBOOK)
- # Replace the legacy placeholder with the complete uploaded lecture and training reference.
- if not sections.get("Лекции") or "Файл с полными текстами лекций" in sections.get("Лекции",""):
-  lecture_file=ROOT/"lectures.md"
-  if lecture_file.exists():sections["Лекции"]=lecture_file.read_text(encoding="utf-8")
- return {"sections":sections,"updated":row["updated"] if row else None,"updated_by":row["updated_by"] if row else None,"can_edit":manager(u)}
-@app.post("/api/handbook")
-def save_handbook(req:Request,content:str=Form(...)):
- u=require_user(req)
- if not manager(u):raise HTTPException(403,"Редактировать методичку может только начальник или заместитель.")
- if len(content)>100000:raise HTTPException(413,"Методичка слишком большая.")
- try:
-  sections=json.loads(content)
-  if not isinstance(sections,dict) or any(not isinstance(v,str) for v in sections.values()):raise ValueError()
- except Exception:raise HTTPException(400,"Неверный формат разделов методички.")
- with connect() as c:c.execute("UPDATE handbook SET content=?,updated=?,updated_by=? WHERE id=1",(json.dumps(sections,ensure_ascii=False),now(),u["nickname"]));c.commit()
- audit(u["nickname"],"Методичка","Обновлена методичка","Содержание разделов изменено")
- return {"ok":True}
 @app.get("/api/reprimands")
 def get_reprimands(req:Request):
  u=require_user(req)
