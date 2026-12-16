@@ -154,6 +154,8 @@ def init():
 CREATE TABLE IF NOT EXISTS employee_reprimands(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),article TEXT NOT NULL,details TEXT NOT NULL,issued_by TEXT NOT NULL,issued_at TEXT NOT NULL,due_at TEXT NOT NULL,status TEXT DEFAULT 'active',cleared_at TEXT,cleared_by TEXT);
 CREATE TABLE IF NOT EXISTS disciplinary_tasks(id BIGSERIAL PRIMARY KEY,reprimand_id BIGINT REFERENCES employee_reprimands(id) ON DELETE CASCADE,category TEXT NOT NULL,title TEXT NOT NULL,required INTEGER NOT NULL,approved INTEGER DEFAULT 0,status TEXT DEFAULT 'open',photos TEXT DEFAULT '[]',submitted TEXT,reviewed TEXT,reviewed_by TEXT,review_note TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS role_history(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),old_role TEXT,new_role TEXT,changed_by TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS blacklist_entries(id BIGSERIAL PRIMARY KEY,nickname TEXT NOT NULL,reason TEXT NOT NULL,until_date TEXT,created TEXT NOT NULL,created_by TEXT NOT NULL,active BOOLEAN DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS achievements(id BIGSERIAL PRIMARY KEY,user_id BIGINT REFERENCES users(id),name TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,rarity TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL,created_by TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_users_status_role ON users(status,role);
    CREATE INDEX IF NOT EXISTS idx_apps_status_created ON applications(status,created);
    CREATE INDEX IF NOT EXISTS idx_tasks_status_submitted ON internship_tasks(status,submitted);
@@ -176,6 +178,8 @@ CREATE TABLE IF NOT EXISTS role_history(id BIGSERIAL PRIMARY KEY,user_id BIGINT 
 CREATE TABLE IF NOT EXISTS employee_reprimands(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),article TEXT NOT NULL,details TEXT NOT NULL,issued_by TEXT NOT NULL,issued_at TEXT NOT NULL,due_at TEXT NOT NULL,status TEXT DEFAULT 'active',cleared_at TEXT,cleared_by TEXT);
 CREATE TABLE IF NOT EXISTS disciplinary_tasks(id INTEGER PRIMARY KEY AUTOINCREMENT,reprimand_id INTEGER REFERENCES employee_reprimands(id) ON DELETE CASCADE,category TEXT NOT NULL,title TEXT NOT NULL,required INTEGER NOT NULL,approved INTEGER DEFAULT 0,status TEXT DEFAULT 'open',photos TEXT DEFAULT '[]',submitted TEXT,reviewed TEXT,reviewed_by TEXT,review_note TEXT DEFAULT '');
 CREATE TABLE IF NOT EXISTS role_history(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),old_role TEXT,new_role TEXT,changed_by TEXT,created TEXT);
+CREATE TABLE IF NOT EXISTS blacklist_entries(id INTEGER PRIMARY KEY AUTOINCREMENT,nickname TEXT NOT NULL,reason TEXT NOT NULL,until_date TEXT,created TEXT NOT NULL,created_by TEXT NOT NULL,active INTEGER DEFAULT 1);
+CREATE TABLE IF NOT EXISTS achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER REFERENCES users(id),name TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,rarity TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL,created_by TEXT NOT NULL);
    """)
    c.execute("PRAGMA journal_mode=WAL")
    c.executescript("""
@@ -335,6 +339,8 @@ def process_deadlines():
    c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved'",(x["user_id"],))
    c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Срок выговора истёк","Выговор №"+str(x["id"])+" не был закрыт за 5 суток. Вы исключены из отдела.","danger",stamp))
    c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Исключение за незакрытый выговор","Выговор №"+str(x["id"]),stamp))
+   leaders=c.execute("SELECT id FROM users WHERE status='approved' AND (role IN ('Начальник отдела','Заместитель начальника') OR lower(nickname)=lower(?))",(OWNER,)).fetchall()
+   for leader in leaders:c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(leader["id"],"Автоматическое исключение из ОРЛС","Сотрудник "+x["nickname"]+" исключён: не снял выговор №"+str(x["id"])+" за 5 суток.","danger",stamp))
   c.commit()
 @app.get("/api/me")
 def get_me(req:Request):
@@ -1019,3 +1025,60 @@ async function reviewTask(id,decision){try{await api("/api/internship/"+id+"/"+d
 
 if(PAGE==="auth")auth();else if(PAGE==="pending")pending();else if(USER&&USER.status==="approved")dashboard(USER);else auth();
 </script></body></html>"""
+
+
+def leadership_only(u):
+ return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника"))
+@app.get("/api/blacklist")
+def get_blacklist(req:Request):
+ u=require_user(req)
+ with connect() as c:rows=[dict(x) for x in c.execute("SELECT * FROM blacklist_entries ORDER BY active DESC,created DESC LIMIT 500")]
+ return {"items":rows,"can_manage":leadership_only(u)}
+@app.post("/api/admin/blacklist")
+def add_blacklist_entry(req:Request,nickname:str=Form(...),reason:str=Form(...),until_date:str=Form("")):
+ actor=require_user(req)
+ if not leadership_only(actor):raise HTTPException(403,"Управлять чёрным списком может только руководство.")
+ nickname=nickname.strip()[:80];reason=reason.strip()[:1000];until_date=until_date.strip()[:10]
+ if len(nickname)<2 or len(reason)<3:raise HTTPException(400,"Укажите ник и причину.")
+ stamp=now()
+ with connect() as c:
+  if DATABASE_URL:entry_id=c.execute("INSERT INTO blacklist_entries(nickname,reason,until_date,created,created_by,active) VALUES(?,?,?,?,?,TRUE) RETURNING id",(nickname,reason,until_date or None,stamp,actor["nickname"])).fetchone()["id"]
+  else:entry_id=c.execute("INSERT INTO blacklist_entries(nickname,reason,until_date,created,created_by,active) VALUES(?,?,?,?,?,1)",(nickname,reason,until_date or None,stamp,actor["nickname"])).lastrowid
+  c.commit()
+ audit(actor["nickname"],nickname,"Добавлен в чёрный список",reason)
+ return {"ok":True,"id":entry_id}
+@app.post("/api/admin/blacklist/{entry_id}/close")
+def close_blacklist_entry(entry_id:int,req:Request):
+ actor=require_user(req)
+ if not leadership_only(actor):raise HTTPException(403,"Управлять чёрным списком может только руководство.")
+ with connect() as c:
+  row=c.execute("SELECT nickname FROM blacklist_entries WHERE id=?",(entry_id,)).fetchone()
+  if not row:raise HTTPException(404,"Запись не найдена.")
+  c.execute("UPDATE blacklist_entries SET active=FALSE WHERE id=?",(entry_id,));c.commit()
+ audit(actor["nickname"],row["nickname"],"Снята запись из чёрного списка")
+ return {"ok":True}
+ACHIEVEMENT_CATALOG=[
+ ("Первый шаг","Служебные","Первое достижение в ОРЛС","common"),("Верность отделу","Служебные","За преданность подразделению","rare"),("Опора ОРЛС","Служебные","За постоянную помощь отделу","epic"),("Гордость подразделения","Служебные","За выдающийся вклад","legendary"),("Легенда ОРЛС","Служебные","За особые заслуги перед отделом","unique"),
+ ("Первый урок","Инструкторские","За первую проведённую лекцию","common"),("Наставник","Инструкторские","За помощь стажёрам","rare"),("Мастер БЭ","Инструкторские","За качественное проведение экзаменов","epic"),("Золотой инструктор","Инструкторские","За высокий уровень подготовки состава","legendary"),("Лучший наставник","Инструкторские","За выдающееся наставничество","unique"),
+ ("Правая рука","Руководство","За надёжную помощь руководству","rare"),("Железный контроль","Руководство","За внимательную проверку работы","epic"),("Организатор","Руководство","За организацию работы отдела","rare"),("Стратег отдела","Руководство","За грамотное планирование","legendary"),("Руководитель года","Руководство","За выдающееся руководство","unique"),
+ ("Всегда на связи","Активность","За постоянную готовность помочь","common"),("Постоянство","Активность","За стабильную работу","rare"),("Полгода вместе","Активность","За полгода службы","epic"),("Год преданности","Активность","За год службы","legendary"),("Неутомимый","Активность","За высокую активность","rare"),
+ ("Безупречная репутация","Почётные","За примерную дисциплину","epic"),("Дипломат","Почётные","За умение решать конфликты","rare"),("Новатор","Почётные","За полезные инициативы","epic"),("Почётный сотрудник","Почётные","За особые заслуги","legendary"),("История ОРЛС","Почётные","За исключительный вклад в историю отдела","unique")
+]
+@app.get("/api/achievements")
+def get_achievements(req:Request):
+ u=require_user(req)
+ with connect() as c:rows=[dict(x) for x in c.execute("SELECT a.*,u.nickname FROM achievements a JOIN users u ON u.id=a.user_id ORDER BY a.created DESC LIMIT 500")]
+ return {"items":rows,"catalog":[{"name":x[0],"category":x[1],"description":x[2],"rarity":x[3]} for x in ACHIEVEMENT_CATALOG],"can_award":leadership_only(u)}
+@app.post("/api/admin/achievements")
+def award_achievement(req:Request,uid:int=Form(...),name:str=Form(...),reason:str=Form(...)):
+ actor=require_user(req)
+ if not leadership_only(actor):raise HTTPException(403,"Выдавать достижения может только начальник, заместитель или владелец.")
+ chosen=next((x for x in ACHIEVEMENT_CATALOG if x[0]==name),None);reason=reason.strip()[:1000]
+ if not chosen or len(reason)<3:raise HTTPException(400,"Выберите достижение и укажите причину.")
+ with connect() as c:
+  target=c.execute("SELECT id,nickname,status FROM users WHERE id=?",(uid,)).fetchone()
+  if not target or target["status"]!="approved":raise HTTPException(404,"Активный сотрудник не найден.")
+  c.execute("INSERT INTO achievements(user_id,name,category,description,rarity,reason,created,created_by) VALUES(?,?,?,?,?,?,?,?)",(uid,chosen[0],chosen[1],chosen[2],chosen[3],reason,now(),actor["nickname"]))
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Получено достижение: "+chosen[0],reason,"success",now()));c.commit()
+ audit(actor["nickname"],target["nickname"],"Выдано достижение",chosen[0]+" · "+reason)
+ return {"ok":True}
