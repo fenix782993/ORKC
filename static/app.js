@@ -110,7 +110,7 @@ function installCompactMenu(){
  apply(compact);toggle.addEventListener('click',()=>{compact=!sidebar.classList.contains('sidebar-compact');apply(compact);try{localStorage.setItem('orls-compact-menu',compact?'1':'0')}catch{}});
 }
 function setNav(){const logged=!!user&&user.status==='approved';$$('.staff-only').forEach(x=>{const p=x.dataset.page;const denied=!logged||(p==='requests'&&!isManager())||(p==='reviews'&&!canReview())||(p==='activity'&&!isManager())||(p==='management'&&!canManagePresence())||(p==='internship'&&user?.role!=='Стажёр'&&!isManager());x.classList.toggle('hidden',denied)});$$('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.page===currentPage));const topAvatar=$('#topUser .avatar');if(topAvatar){topAvatar.outerHTML=avatarHtml(user||{nickname:'Гость'});}$('#topUserName').textContent=user?.nickname||'Гость';$('#topUserRole').textContent=user?(isOwner()?'Владелец · Заместитель начальника':user.role):'Вход не выполнен';$('#authOpen span').textContent=user?'Аккаунт':'Войти'}
-async function navPage(p){if(!p)return;if(!user||user.status!=='approved'){if(p==='home'){renderHome()}else authOpen('login');return}if(p===currentPage)return;currentPage=p;$('#sidebar').classList.remove('open');setNav();if(['internship','roster','requests','reviews','reprimands','activity'].includes(p))$('#app').innerHTML='<div class="page page-loading"><div class="loading-line"></div><div class="loading-card"></div><div class="loading-card short"></div><span>Загружаем раздел…</span></div>';await renderPage();setNav()}
+async function navPage(p){if(!p)return;if(!user||user.status!=='approved'){if(p==='home'){renderHome()}else authOpen('login');return}if(p===currentPage)return;currentPage=p;$('#sidebar').classList.remove('open');setNav();if(['internship','roster','requests','reviews','reprimands','notifications','activity'].includes(p))$('#app').innerHTML='<div class="page page-loading"><div class="loading-line"></div><div class="loading-card"></div><div class="loading-card short"></div><span>Загружаем раздел…</span></div>';await renderPage();setNav()}
 function bindNav(){$('#mobileMenu').onclick=()=>$('#sidebar').classList.toggle('open');$('#topUser').onclick=()=>navPage('profile');$('#mobileAuth').onclick=()=>user?navPage('profile'):authOpen('login');document.addEventListener('click',e=>{const el=e.target.closest('[data-page],[data-go]');if(!el)return;const p=el.dataset.page||el.dataset.go;if(!p)return;e.preventDefault();navPage(p)},true);document.addEventListener('keydown',e=>{if(e.key==='Escape'){authClose();$('#sidebar').classList.remove('open')}})}
 
 /* Consistent button icon set; only decorate buttons that do not already contain an icon. */
@@ -179,6 +179,15 @@ async function renderReprimands(){
   $$('[data-disc-review]').forEach(b=>b.onclick=async()=>{const [id,decision]=b.dataset.discReview.split('|');try{const result=await api('/api/disciplinary/'+id+'/'+decision,{method:'POST',body:formData({note:$('#discReviewNote'+id)?.value||''})});toast(result.cleared?'Все критерии одобрены — выговор снят':'Решение сохранено');renderReprimands()}catch(e){toast(e.message)}});
  }catch(e){toast(e.message)}
 }
+async function renderNotifications(){
+ try{
+  const d=await api('/api/notifications');if(currentPage!=='notifications')return;
+  const rows=(d.items||[]).map(x=>'<article class="request-row '+(!x.read_at?'notification-unread':'')+'"><div><b>'+esc(x.title)+'</b><small>'+esc(x.body)+'</small></div><div><small>'+time(x.created)+'</small>'+(!x.read_at?'<button class="ghost-btn" data-notify-read="'+x.id+'">ПРОЧИТАНО</button>':'<span class="badge">ПРОЧИТАНО</span>')+'</div></article>').join('');
+  $('#app').innerHTML=shell('ЛИЧНЫЙ КАБИНЕТ / УВЕДОМЛЕНИЯ','Мои уведомления','Личные сообщения системы: отпуск, выговоры, задания и решения руководства.','<div class="panel pad"><div class="section-head"><h2>Входящие</h2><div class="actions"><span class="badge">'+d.unread+' непрочитано</span><button class="ghost-btn" id="notifyReadAll">ПРОЧИТАТЬ ВСЁ</button></div></div>'+(rows||'<div class="empty">Уведомлений пока нет.</div>')+'</div>');
+  $$('[data-notify-read]').forEach(b=>b.onclick=async()=>{await api('/api/notifications/'+b.dataset.notifyRead+'/read',{method:'POST'});renderNotifications()});
+  $('#notifyReadAll').onclick=async()=>{await api('/api/notifications/read-all',{method:'POST'});renderNotifications()};
+ }catch(e){toast(e.message)}
+}
 async function renderActivity(){
  if(!isManager()){toast('Раздел доступен руководству');return navPage('home')}
  try{
@@ -205,7 +214,7 @@ async function renderManagement(){
   $$('[data-presence-profile]').forEach(btn=>btn.onclick=()=>personDossier(btn.dataset.presenceProfile));
  }catch(e){toast(e.message)}
 }
-async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
+async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'notifications':return renderNotifications();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
 let internshipDraftFiles={};
 let internshipWizardFiles={};
 let internshipWizardIndex=0;
