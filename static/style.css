@@ -332,3 +332,8 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 /* Small desktop pointer inspired by the supplied cursor artwork */
 html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cpath d='M3 1.5 18.2 15l-6.1.6 3.1 5-2.8 1.4-3.1-5.3-4.1 4.5z' fill='%238b1234' stroke='%23f5d7e1' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,auto}
 @media(max-width:760px){html,body,button,a,[role="button"],input,select,textarea{cursor:auto}}
+
+/* Compact sidebar: reduce width, vertical spacing and icon footprint */
+.sidebar{width:238px;padding:18px 14px}.content{margin-left:238px}.brand{gap:10px;padding:2px 7px 22px}.brand-mark{width:42px;height:42px}.nav-title{padding-bottom:7px}.nav-item{grid-template-columns:28px minmax(0,1fr) 20px;padding:10px 9px;margin:2px 0;border-radius:10px}.nav-item span{font-size:11px;line-height:1.3}.sidebar .nav-item{min-height:39px}.sidebar .nav-item>i{width:25px;height:25px}.sidebar .nav-item>i svg{width:17px;height:17px}
+@media(max-width:900px){.sidebar{width:238px}}
+.achievement-form{display:grid;gap:11px;margin-top:14px}.achievement-form label{display:grid;gap:6px;color:#9db1c9;font-size:11px}.achievement-panel{margin-top:16px}
