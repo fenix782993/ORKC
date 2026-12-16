@@ -245,3 +245,36 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 .org-branches .org-person-info small{font-size:8px;line-height:1.4}
 @media(max-width:1050px){.org-chart{grid-template-columns:minmax(190px,.65fr) minmax(0,1.8fr);gap:15px}.org-branches{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:27px}.org-branches:before{left:25%;right:25%}}
 @media(max-width:650px){.org-chart{grid-template-columns:1fr;gap:15px}.org-chart .org-leader-card{padding:16px}.org-connector{height:22px}.org-branches{grid-template-columns:1fr;gap:24px;padding-top:0}.org-branches:before{display:none}.org-branches>.org-group:before{top:-24px;height:23px}.org-branches .org-person{padding:10px}.org-branches .org-person em{display:none}}
+
+
+/* Leadership row: curator | chief | deputy */
+.org-chart-wide{display:flex;flex-direction:column;gap:0;padding:12px 4px 24px}
+.org-chart-wide .org-leadership{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.org-chart-wide .org-leader-card{position:relative;min-width:0;padding:21px 18px;border:1px solid rgba(91,166,255,.27);border-radius:18px;background:radial-gradient(ellipse at 12% 0%,rgba(47,126,210,.18),transparent 58%),linear-gradient(145deg,rgba(10,34,61,.98),rgba(4,15,29,.98));box-shadow:0 15px 38px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.045)}
+.org-chart-wide .org-curator{border-color:rgba(94,169,255,.3)}
+.org-chart-wide .org-chief{border-color:rgba(224,173,94,.38);background:radial-gradient(ellipse at 12% 0%,rgba(199,139,55,.16),transparent 58%),linear-gradient(145deg,rgba(48,35,22,.75),rgba(13,19,28,.98))}
+.org-chart-wide .org-deputy{border-color:rgba(156,126,235,.35);background:radial-gradient(ellipse at 12% 0%,rgba(126,92,205,.16),transparent 58%),linear-gradient(145deg,rgba(32,25,55,.88),rgba(8,15,29,.98))}
+.org-chart-wide .org-kicker{font-size:9px;font-weight:900;letter-spacing:.2em;color:#7899ba;margin-bottom:9px}
+.org-chart-wide .org-chief .org-kicker{color:#d4a45e}
+.org-chart-wide .org-deputy .org-kicker{color:#b9a5f1}
+.org-chart-wide .org-title{font-size:12px;font-weight:900;letter-spacing:.1em;color:#b9dcff}
+.org-chart-wide .org-chief .org-title{color:#f3d19a}
+.org-chart-wide .org-deputy .org-title{color:#d2c5ff}
+.org-chart-wide .org-leader-card .muted{margin:7px 0 15px;font-size:10px}
+.org-chart-wide .org-person{padding:10px 9px;border-color:rgba(117,169,221,.17);background:rgba(3,13,25,.64)}
+.org-chart-wide .org-person em{font-size:8px;color:#7ebaff}
+.org-chart-wide .org-vacant{padding:13px;border:1px dashed rgba(134,168,202,.24);border-radius:11px;color:#8198b1;font-size:11px}
+.org-chart-wide .org-connector{height:30px;width:2px;margin:0 auto;background:linear-gradient(rgba(215,165,91,.75),rgba(81,151,224,.65));position:relative}
+.org-chart-wide .org-branches{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding-top:19px}
+.org-chart-wide .org-branches:before{content:"";position:absolute;left:16.66%;right:16.66%;top:0;height:2px;background:rgba(89,153,218,.48);border-radius:2px}
+.org-chart-wide .org-branches>.org-group{position:relative;min-width:0;margin:0;padding:17px 14px;border:1px solid rgba(89,153,218,.2);border-radius:14px;background:linear-gradient(155deg,rgba(8,29,52,.96),rgba(3,14,27,.98));box-shadow:0 9px 25px rgba(0,0,0,.13)}
+.org-chart-wide .org-branches>.org-group:before{content:"";position:absolute;left:50%;top:-20px;height:19px;border-left:2px solid rgba(89,153,218,.48)}
+.org-chart-wide .org-branches>.org-group .org-title{font-size:11px;line-height:1.5;letter-spacing:.06em;color:#c5def7}
+.org-chart-wide .org-branches>.org-group .org-title b{float:right;color:#80baff}
+.org-chart-wide .org-branches>.org-group .muted{min-height:26px;margin:5px 0 12px;font-size:9px}
+.org-chart-wide .org-branches .org-people{gap:7px}
+.org-chart-wide .org-branches .org-person{padding:10px 8px;gap:7px}
+.org-chart-wide .org-branches .org-person em{display:none}
+.org-chart-wide .org-branches .org-person-info b{font-size:10px}
+.org-chart-wide .org-branches .org-person-info small{font-size:8px;line-height:1.4}
+@media(max-width:760px){.org-chart-wide .org-leadership{grid-template-columns:1fr;gap:12px}.org-chart-wide .org-connector{height:22px}.org-chart-wide .org-branches{grid-template-columns:1fr;gap:24px;padding-top:0}.org-chart-wide .org-branches:before{display:none}.org-chart-wide .org-branches>.org-group:before{top:-24px;height:23px}}
