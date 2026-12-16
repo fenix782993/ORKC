@@ -317,7 +317,7 @@ function decorateActionButtons(root=document){
 const actionIconObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)decorateActionButtons(n)})));
 document.addEventListener('DOMContentLoaded',()=>{decorateActionButtons(document);actionIconObserver.observe(document.querySelector('#app'),{childList:true,subtree:true});});
 
-function decorateRoleColors(root=document){const map={'Начальник отдела':'role-head','Заместитель начальника':'role-deputy','Старший инструктор':'role-senior','Инструктор':'role-instructor','Стажёр':'role-trainee'};root.querySelectorAll('.badge,.profile-chips span,.org-title,.person-main small').forEach(el=>{const value=el.textContent.trim();const role=Object.keys(map).find(r=>value===r||value.startsWith(r+' ·'));if(role){el.classList.add('role-badge',map[role]);}})}
+function decorateRoleColors(root=document){const map={'Куратор ОРЛС':'role-curator','Начальник отдела':'role-head','Заместитель начальника':'role-deputy','Старший инструктор':'role-senior','Инструктор':'role-instructor','Стажёр':'role-trainee'};root.querySelectorAll('.badge,.profile-chips span,.org-title,.person-main small,.org-person-info b').forEach(el=>{const value=el.textContent.trim();const role=Object.keys(map).find(r=>value===r||value.startsWith(r+' ·'));if(role){el.classList.add('role-badge',map[role]);}})}
 const roleObserver=new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(n=>{if(n.nodeType===1)decorateRoleColors(n)})));
 document.addEventListener('DOMContentLoaded',()=>{roleObserver.observe(document.querySelector('#app'),{childList:true,subtree:true});decorateRoleColors(document);});
 
