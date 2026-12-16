@@ -725,6 +725,68 @@ def get_disciplinary(req:Request):
    except Exception:elapsed=0
    r["elapsed_hours"]=elapsed//3600;r["elapsed_days"]=elapsed//86400
  return {"items":rows or [],"can_issue":manager(u),"can_review":manager(u)}
+
+@app.post("/api/disciplinary/{rid}/submit-bundle")
+async def submit_disciplinary_bundle(rid:int,req:Request,manifest:str=Form(...),photos:list[UploadFile]=File(...)):
+ u=require_user(req)
+ try:items=json.loads(manifest)
+ except Exception:raise HTTPException(400,"Некорректный состав отчёта.")
+ if not isinstance(items,list) or not items:raise HTTPException(400,"Заполните все темы отчёта.")
+ if not 1<=len(photos)<=40:raise HTTPException(400,"Прикрепите от 1 до 40 фотографий ко всему отчёту.")
+ parsed=[];total=0
+ for photo in photos:
+  ext={"image/jpeg":".jpg","image/png":".png","image/webp":".webp"}.get(photo.content_type);data=await photo.read(8*1024*1024+1);total+=len(data)
+  if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):raise HTTPException(400,"Допустимы JPG, PNG или WEBP до 8 МБ.")
+  if total>40*1024*1024:raise HTTPException(413,"Общий размер фото не должен превышать 40 МБ.")
+  name=secrets.token_hex(20)+ext;parsed.append((name,photo.content_type,data,now()))
+ mapping={}
+ for item in items:
+  try:tid=int(item["task_id"]);indices=item["photo_indices"];note=str(item.get("note","")).strip()[:2000]
+  except Exception:raise HTTPException(400,"Проверьте заполнение каждой темы.")
+  if not isinstance(indices,list) or not indices or any(not isinstance(i,int) or i<0 or i>=len(parsed) for i in indices):raise HTTPException(400,"К каждой теме приложите фотографии.")
+  if tid in mapping:raise HTTPException(400,"Повторяется тема отчёта.")
+  mapping[tid]=(indices,note)
+ with connect() as c:
+  rep=c.execute("SELECT * FROM employee_reprimands WHERE id=? AND user_id=?",(rid,u["id"])).fetchone()
+  if not rep or rep["status"]!="active":raise HTTPException(404,"Действующий выговор не найден.")
+  tasks=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(rid,))]
+  if len(tasks)!=len(mapping) or {int(x["id"]) for x in tasks}!=set(mapping):raise HTTPException(400,"Отчёт должен содержать каждую тему выговора.")
+  if any(t["status"]=="approved" for t in tasks):raise HTTPException(409,"Часть заданий уже зачтена; обратитесь к руководству.")
+  if DATABASE_URL:
+   for name,mime,data,created in parsed:c.execute("INSERT INTO media(id,mime,data,created) VALUES(?,?,?,?)",(name,mime,data,created))
+  else:
+   for name,mime,data,created in parsed:await run_in_threadpool((UPLOADS/name).write_bytes,data)
+  for t in tasks:
+   indices,note=mapping[int(t["id"])]
+   paths=["/media/"+parsed[i][0] if DATABASE_URL else "/uploads/"+parsed[i][0] for i in indices]
+   c.execute("UPDATE disciplinary_tasks SET photos=?,status='pending',submitted=?,review_note=? WHERE id=?",(json.dumps(paths),now(),note,t["id"]))
+  managers=[x["id"] for x in c.execute("SELECT id FROM users WHERE status='approved' AND role IN ('Начальник отдела','Заместитель начальника','Куратор ОРЛС')")]
+  for mid in managers:c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(mid,"Полный отчёт по выговору на проверке",u["nickname"]+" отправил весь комплект фотоотчётов по выговору №"+str(rid),"warning",now()))
+  c.commit()
+ audit(u["nickname"],u["nickname"],"Отправлен полный отчёт для снятия выговора","Выговор №"+str(rid))
+ return {"ok":True,"submitted":len(tasks)}
+@app.post("/api/disciplinary/{rid}/decision")
+def decide_disciplinary_bundle(rid:int,decision:str,req:Request,note:str=Form("")):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Проверять отчёты может только руководство.")
+ if decision not in ("approve","reject"):raise HTTPException(400,"Неизвестное решение.")
+ note=note.strip()[:1000]
+ if decision=="reject" and len(note)<3:raise HTTPException(400,"Укажите причину возврата.")
+ with connect() as c:
+  rep=c.execute("SELECT r.*,u.nickname FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.id=?",(rid,)).fetchone()
+  if not rep or rep["status"]!="active":raise HTTPException(404,"Действующий выговор не найден.")
+  tasks=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(rid,))]
+  if not tasks or any(t["status"]!="pending" for t in tasks):raise HTTPException(409,"Полный комплект ещё не отправлен или уже обработан.")
+  if decision=="approve":
+   c.execute("UPDATE disciplinary_tasks SET approved=required,status='approved',reviewed=?,reviewed_by=?,review_note='' WHERE reprimand_id=?",(now(),actor["nickname"],rid))
+   c.execute("UPDATE employee_reprimands SET status='cleared',cleared_at=?,cleared_by=? WHERE id=? AND status='active'",(now(),actor["nickname"],rid))
+   title="Выговор снят";body="Полный фотоотчёт одобрен руководством. Выговор №"+str(rid)+" снят."
+  else:
+   c.execute("UPDATE disciplinary_tasks SET status='rejected',reviewed=?,reviewed_by=?,review_note=? WHERE reprimand_id=?",(now(),actor["nickname"],note,rid))
+   title="Отчёт возвращён на доработку";body="Отчёт по выговору №"+str(rid)+" возвращён. Причина: "+note
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(rep["user_id"],title,body,"success" if decision=="approve" else "warning",now()));c.commit()
+ audit(actor["nickname"],rep["nickname"],"Рассмотрен полный отчёт по выговору",str(rid)+" · "+decision+((" · "+note) if note else ""))
+ return {"ok":True,"cleared":decision=="approve"}
 @app.post("/api/disciplinary/{task_id}/submit")
 async def submit_disciplinary_task(task_id:int,req:Request,details:str=Form(""),photos:list[UploadFile]=File(...)):
  u=require_user(req)
