@@ -343,3 +343,7 @@ html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/
 .dossier-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.dossier-grid>.panel{min-width:0}.dossier-grid h3{margin:2px 0 12px;font-size:14px;color:#e8efff}
 @media(max-width:1100px){.sidebar{width:250px!important}.content{margin-left:250px!important}}
 @media(max-width:760px){.sidebar{width:275px!important}.content{margin-left:0!important}.dossier-grid{grid-template-columns:1fr}}
+
+/* Keep sidebar artwork consistent with the original menu asset set. */
+#nav .nav-item>i{width:38px;height:38px;display:flex;align-items:center;justify-content:center;flex:0 0 38px}#nav .nav-item>i img{width:34px;height:34px;object-fit:contain;display:block}#nav .nav-item>span{min-width:0;line-height:1.25}#nav .nav-item{min-height:54px;grid-template-columns:38px minmax(0,1fr) 20px;gap:10px}
+.blacklist-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.blacklist-entry{display:flex;align-items:center;justify-content:space-between;gap:14px}.blacklist-details{min-width:0;flex:1}.issue-reprimand-panel{display:grid;gap:14px;max-width:760px}.issue-reprimand-panel label{display:grid;gap:7px}
