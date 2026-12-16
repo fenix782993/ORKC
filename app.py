@@ -190,6 +190,13 @@ with connect() as c:
   c.execute("INSERT INTO handbook(id,content,updated,updated_by) VALUES(1,?,?,?)",("БАЗОВЫЙ ЭКЗАМЕН (Б/Э)\n\nПРАВИЛА ПРИНЯТИЯ Б/Э ДЛЯ ОРЛС\n1. Запрещено давать поблажки рядовым: подсказывать, пропускать вопросы и т.д.\n2. На полный, чёткий ответ даётся 1 минута. Превышение времени засчитывается как ошибка.\n3. Если сдающий покинет область — Б/Э не сдан.\n4. Обязательно задать все вопросы ниже.\n5. Б/Э проводится не менее 7 минут.\n\nВОПРОСЫ\n1. Как вы будете представляться гражданскому лицу в качестве младшего сержанта ОБ ППСП?\n2. Как вы подойдёте к товарищу Генерал-Майору для получения нового комплекта погон?\n3. Если при досмотре найдено 4 грамма мятной пудры, какая мера ответственности? Ответ: 15.1 КоАП РФ.\n4. Если гражданин публично клевещет на другого гражданина, какая ответственность и кто может привлечь? Ответ: 14.2 КоАП, третье лицо (сотрудник правоохранительного органа) или суд.\n5. Если военнослужащий оскорбит другого военнослужащего, какая ответственность? Ответ: 43 УК.\n6. Может ли сотрудник полиции задержать подозреваемого и на что ссылаться? Ответ: да, глава 4, статья 15, часть 1, пункт 1.\n7. Какая ответственность за нецензурную брань в общественном месте? Ответ: грубое нарушение — 17 УК; негрубое — 17.1 КоАП.\n8. Каковы действия, если человек зайдёт на территорию служебной парковки УМВД?\n9. Через какое время сотрудник, уснувший в строю, привлекается к ответственности? Ответ: не менее 3 минут, 3.9 ВУ.\n10. Ответственность за выпрашивание повышения или одобрения рапорта? Ответ: 3.17 ВУ.\n11. На каком основании надеть мешок на неадекватного задержанного? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 5, статья 20, часть 2.\n12. Какие виды оружия предусмотрены законом? Ответ: гражданское (охотничье и самооборона) и служебное.\n13. При обнаружении пистолета TT при досмотре ваши действия? Ответ: задержать по причине 19 УК.\n14. Ответственность за парковку личного автомобиля вне реестра на АП УМВД? Ответ: минимум дисциплинарное взыскание, 5.4 ВУ.\n15. Ответственность за слежку за военнослужащими УФСБ? Ответ: выговор за 29 ФП.\n16. Ответственность за нарушение субординации? Ответ: дисциплинарное взыскание, 3.1 ВУ или 15 ФП.\n17. Какие конституционные права назовёте задержанному?\n18. Ответственность за открытое ношение оружия? Ответ: 17.6 КоАП.\n19. На каком основании проводится личный досмотр? Ответ: ФЗ «О полиции» № 1-ФЗ, глава 4, статья 11, часть 2, пункт 1.\n\nСИСТЕМА ПОВЫШЕНИЯ ОРЛС\nСтажёр → Инструктор: 5 БЭ, 3 лекции рядовому составу, 2 практики задержания.\nПрапорщик → Младший лейтенант: 3 БЭ, 5 лекций рядовым, 5 лекций ОБ ППСП, 2 тренировки ОБ ППСП, 3 практики задержания.\nМладший лейтенант → Лейтенант: 5 БЭ, 8 лекций рядовым, 7 лекций ОБ ППСП, 4 тренировки ОБ ППСП, 4 практики задержания.\nЛейтенант → Старший лейтенант: 7 БЭ, 11 лекций рядовым, 9 лекций ОБ ППСП, 6 тренировок ОБ ППСП, 5 практик задержания.\nСтарший лейтенант → Капитан: 10 БЭ, 14 лекций рядовым, 12 лекций ОБ ППСП, 8 тренировок ОБ ППСП, 7 практик задержания.\nКапитан → Майор: 150 фиксаций общей работы.\nМайор → Подполковник: 250 фиксаций общей работы.\n\nСНЯТИЕ ВНУТРЕННЕГО ВЫГОВОРА\nНа снятие выговора даётся 5 суток. Если выговор не снят в срок, сотрудник исключается из отдела.\nИнструкторы и стажёры: 5 БЭ, 7 лекций рядовым, 7 лекций ОБ ППСП, 6 тренировок ОБ ППСП, 5 практик у рядовых.\nСтаршие инструкторы: 4 БЭ, 6 лекций рядовым, 6 лекций ОБ ППСП, 4 тренировки ОБ ППСП, 4 практики у рядовых, проверить 15 рапортов.\nЗаместители начальника: проверить 15 рапортов, провести 3 тренировки и 3 лекции личному составу ОРЛС, провести 3 набора в ОРЛС.",now(),"Система"));c.commit()
  if not c.execute("SELECT id FROM program_config WHERE id=1").fetchone():
   c.execute("INSERT INTO program_config(id,criteria,updated,updated_by) VALUES(1,?,?,?)",("Стажёр → Инструктор: 5 БЭ, 3 лекции рядовому составу, 2 практики задержания. Каждое задание подтверждается двумя скриншотами. Отправить комплект можно только после заполнения всех заданий.",now(),"Система"));c.commit()
+ with connect() as c:
+  if DATABASE_URL:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  else:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  c.commit()
+
 def me(req):
  uid=req.session.get("uid")
  if not uid:return None
@@ -314,11 +321,36 @@ def change_password(req:Request,current_password:str=Form(...),new_password:str=
  with connect() as c:c.execute("UPDATE users SET password=? WHERE id=?",(password_hash(new_password),u["id"]));c.commit()
  audit(u["nickname"],u["nickname"],"Изменён пароль","Пароль обновлён самим сотрудником")
  return {"ok":True}
-@app.get("/api/roster")
+
+@app.post("/api/management/presence/{uid}")
+def update_presence(uid:int,req:Request,activity_status:str=Form(...),until_date:str=Form(""),note:str=Form("")):
+ actor=require_user(req)
+ if not (is_owner(actor) or actor.get("role") in ("Начальник отдела","Заместитель начальника")):
+  raise HTTPException(403,"Панель руководства доступна только начальнику, заместителю и владельцу.")
+ allowed=("active","low_activity","on_leave","inactive")
+ if activity_status not in allowed:raise HTTPException(400,"Неизвестный статус активности.")
+ if activity_status=="on_leave":
+  try:
+   end=datetime.strptime(until_date,"%Y-%m-%d").date()
+   if end<datetime.now(timezone.utc).date():raise ValueError()
+  except Exception:raise HTTPException(400,"Укажите корректную будущую дату окончания отпуска.")
+ else:until_date=""
+ note=note.strip()[:500]
+ with connect() as c:
+  target=c.execute("SELECT id,nickname,status FROM users WHERE id=?",(uid,)).fetchone()
+  if not target:raise HTTPException(404,"Сотрудник не найден.")
+  if target["status"]!="approved":raise HTTPException(400,"Нельзя менять активность сотрудника вне состава.")
+  old=c.execute("SELECT activity_status,until_date,note FROM employee_presence WHERE user_id=?",(uid,)).fetchone()
+  c.execute("INSERT INTO employee_presence(user_id,activity_status,until_date,note,updated_by,updated_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET activity_status=excluded.activity_status,until_date=excluded.until_date,note=excluded.note,updated_by=excluded.updated_by,updated_at=excluded.updated_at",(uid,activity_status,until_date,note,actor["nickname"],now()))
+  c.commit()
+ old_label=(old["activity_status"] if old else "active")
+ audit(actor["nickname"],target["nickname"],"Изменён статус активности",old_label+" → "+activity_status+((" до "+until_date) if until_date else "")+(("; "+note) if note else ""))
+ return {"ok":True}
+\n@app.get("/api/roster")
 def roster(req:Request):
  u=require_user(req)
  with connect() as c:
-  rows=[dict(x) for x in c.execute("SELECT id,nickname,game_mask,rank,role,status,avatar,join_date,created FROM users WHERE status IN ('approved','removed') ORDER BY CASE role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,nickname")]
+  rows=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.rank,u.role,u.status,u.avatar,u.join_date,u.created,COALESCE(ep.activity_status,'active') AS activity_status,ep.until_date AS activity_until,COALESCE(ep.note,'') AS activity_note,ep.updated_by AS activity_updated_by,ep.updated_at AS activity_updated_at FROM users u LEFT JOIN employee_presence ep ON ep.user_id=u.id WHERE u.status IN ('approved','removed') ORDER BY CASE u.role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,u.nickname")]
  return {"people":rows,"owner":is_owner(u)}
 def task_photos(value):
  try:
