@@ -1,4 +1,4 @@
-import os,sqlite3,hashlib,secrets,hmac,json,logging,base64,zlib
+import os,sqlite3,hashlib,secrets,hmac,json,logging,base64,zlib,asyncio
 from pathlib import Path
 from datetime import datetime,timezone
 import requests
@@ -654,6 +654,15 @@ def save_program(req:Request,criteria:str=Form(...)):
  audit(u["nickname"],"Программа стажировки","Изменены критерии",f"{len(sections)} разделов · {total_tasks} заданий · {total_photos} скриншотов")
  return {"ok":True,"sections":len(sections),"tasks":total_tasks,"screenshots":total_photos}
 
+
+async def deadline_sweeper():
+ while True:
+  try:await run_in_threadpool(process_deadlines)
+  except Exception:log.exception("Automatic deadline processing failed")
+  await asyncio.sleep(60)
+@app.on_event("startup")
+async def start_deadline_sweeper():
+ asyncio.create_task(deadline_sweeper())
 
 @app.get("/api/notifications")
 def get_notifications(req:Request):
