@@ -807,7 +807,7 @@ def remove(uid:int,req:Request):
 async def vk_callback(req:Request):
  b=await req.json()
  event_type=b.get("type")
- if event_type=="confirmation":return VK_CONFIRM
+ if event_type=="confirmation":return Response(content=VK_CONFIRM,media_type="text/plain")
  if event_type=="message_event":
   if not VK_SECRET or not hmac.compare_digest(str(b.get("secret","")),VK_SECRET):raise HTTPException(403,"VK callback secret is not configured or is invalid")
   o=b.get("object",{});p=o.get("payload",{})
