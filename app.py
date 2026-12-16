@@ -767,7 +767,8 @@ def employee_dossier(uid:int,req:Request):
   tasks=[dict(x) for x in c.execute("SELECT t.*,r.article FROM disciplinary_tasks t JOIN employee_reprimands r ON r.id=t.reprimand_id WHERE r.user_id=? ORDER BY t.id DESC",(uid,))]
   internship=[dict(x) for x in c.execute("SELECT category,task_no,title,status,submitted,reviewed,reviewed_by,review_note FROM internship_tasks WHERE user_id=? ORDER BY id DESC",(uid,))]
  return {"user":dict(target),"roles":roles,"presence":dict(presence) if presence else None,"reprimands":reprimands,"disciplinary_tasks":tasks,"internship":internship}
-\n@app.get("/api/reprimands")
+
+@app.get("/api/reprimands")
 def get_reprimands(req:Request):
  u=require_user(req)
  with connect() as c:
