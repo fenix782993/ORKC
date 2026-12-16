@@ -604,3 +604,15 @@ a,button,[role="button"],input[type="submit"],.org-person,.nav-item{cursor:var(-
 .org-chain-node.org-trainee{border-color:rgba(90,199,145,.3)}
 .org-chain-node.org-instructor{border-color:rgba(78,181,219,.34)}
 .org-chain-node.org-senior{border-color:rgba(225,125,174,.34)}
+
+/* Role palette: use the same role color in the org chart, staff list and dossier. */
+.role-name{color:var(--role-color)!important;text-shadow:0 0 10px color-mix(in srgb,var(--role-color) 34%,transparent);font-weight:900!important}
+.person-main .role-name{display:block;font-size:15px;line-height:1.25}
+.org-person-info .role-name{font-size:11px}
+.profile-ref-body .role-name{font-size:22px}
+.org-person-info b.role-name,.person-main b.role-name{color:var(--role-color)!important}
+/* Small, familiar arrow pointer with a restrained neon-blue outline. */
+html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
+ cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M2 1.2 2 12.4 5.1 9.5 7.1 14.7 9.1 13.9 7 8.8 11.1 8.5Z' fill='%23eafaff' stroke='%2300baff' stroke-width='1.15' stroke-linejoin='round'/%3E%3C/svg%3E") 2 1,auto!important
+}
+@media(max-width:760px){html,body,button,a,[role="button"],input,select,textarea{cursor:auto!important}}
