@@ -278,3 +278,23 @@ body.auth-lock{background:#020914!important}.auth-lock .modal{background:radial-
 .org-chart-wide .org-branches .org-person-info b{font-size:10px}
 .org-chart-wide .org-branches .org-person-info small{font-size:8px;line-height:1.4}
 @media(max-width:760px){.org-chart-wide .org-leadership{grid-template-columns:1fr;gap:12px}.org-chart-wide .org-connector{height:22px}.org-chart-wide .org-branches{grid-template-columns:1fr;gap:24px;padding-top:0}.org-chart-wide .org-branches:before{display:none}.org-chart-wide .org-branches>.org-group:before{top:-24px;height:23px}}
+
+/* ORLS hierarchy: one continuous horizontal line */
+.org-chain-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;padding:14px 4px 22px;scrollbar-width:thin;scrollbar-color:rgba(91,170,255,.45) rgba(255,255,255,.04)}
+.org-chain{display:flex;align-items:stretch;gap:0;width:max-content;min-width:100%;padding:8px 2px 14px}
+.org-chain-node{flex:0 0 245px;min-width:245px;max-width:245px;box-sizing:border-box;padding:20px 16px;border:1px solid rgba(93,170,255,.22);border-radius:16px;background:linear-gradient(155deg,rgba(13,37,62,.98),rgba(5,15,27,.98));box-shadow:0 14px 34px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035)}
+.org-chain-title{font-size:14px;font-weight:900;letter-spacing:.07em;color:#dceeff;line-height:1.35;min-height:38px}
+.org-chain-node .muted{font-size:10px;min-height:28px;margin:7px 0 14px}
+.org-kicker{font-size:8px;letter-spacing:.16em;color:#69baff;margin-bottom:10px}
+.org-people{display:grid;gap:8px}
+.org-person{width:100%;display:flex;align-items:center;gap:9px;padding:9px;border:1px solid rgba(111,179,255,.14);border-radius:10px;background:rgba(3,12,22,.65);color:#eef6ff;text-align:left;cursor:pointer}
+.org-person .avatar{width:34px;height:34px;flex:0 0 34px;border-radius:9px}
+.org-person-info{display:grid;gap:4px;min-width:0;flex:1}
+.org-person-info b{font-size:10px;overflow-wrap:anywhere}
+.org-person-info small{font-size:8px;color:#8daac8;line-height:1.35}
+.org-person em{font-size:7px;color:#69baff;font-style:normal;white-space:nowrap}
+.org-vacant{padding:12px 8px;border:1px dashed rgba(111,179,255,.2);border-radius:9px;color:#7994b1;font-size:9px;text-align:center}
+.org-chain-link{flex:0 0 38px;display:flex;align-items:center;justify-content:center;position:relative}
+.org-chain-link:before{content:"";height:2px;width:100%;background:linear-gradient(90deg,rgba(69,151,235,.35),#59b4ff,rgba(69,151,235,.35))}
+.org-chain-link span{position:absolute;width:8px;height:8px;border-radius:50%;background:#6fc4ff;box-shadow:0 0 13px #369dff}
+@media(max-width:760px){.org-chain-scroll{margin:0 -4px;width:calc(100% + 8px)}.org-chain-node{flex-basis:230px;min-width:230px;max-width:230px}.org-chain-link{flex-basis:28px}}
