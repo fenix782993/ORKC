@@ -1058,6 +1058,25 @@ def close_blacklist_entry(entry_id:int,req:Request):
   c.execute("UPDATE blacklist_entries SET active=FALSE WHERE id=?",(entry_id,));c.commit()
  audit(actor["nickname"],row["nickname"],"Снята запись из чёрного списка")
  return {"ok":True}
+@app.delete("/api/admin/blacklist/{entry_id}")
+def delete_blacklist_entry(entry_id:int,req:Request):
+ actor=require_user(req)
+ if not leadership_only(actor):raise HTTPException(403,"Управлять чёрным списком может только руководство.")
+ with connect() as c:
+  row=c.execute("SELECT nickname FROM blacklist_entries WHERE id=?",(entry_id,)).fetchone()
+  if not row:raise HTTPException(404,"Запись не найдена.")
+  c.execute("DELETE FROM blacklist_entries WHERE id=?",(entry_id,));c.commit()
+ audit(actor["nickname"],row["nickname"],"Удалена запись из чёрного списка")
+ return {"ok":True}
+@app.delete("/api/admin/blacklist")
+def clear_blacklist(req:Request):
+ actor=require_user(req)
+ if not leadership_only(actor):raise HTTPException(403,"Управлять чёрным списком может только руководство.")
+ with connect() as c:
+  count=c.execute("SELECT COUNT(*) n FROM blacklist_entries").fetchone()["n"]
+  c.execute("DELETE FROM blacklist_entries");c.commit()
+ audit(actor["nickname"],"Чёрный список","Полностью очищен","Удалено записей: "+str(count))
+ return {"ok":True,"deleted":count}
 ACHIEVEMENT_CATALOG=[
  ("Первый шаг","Служебные","Первое достижение в ОРЛС","common"),("Верность отделу","Служебные","За преданность подразделению","rare"),("Опора ОРЛС","Служебные","За постоянную помощь отделу","epic"),("Гордость подразделения","Служебные","За выдающийся вклад","legendary"),("Легенда ОРЛС","Служебные","За особые заслуги перед отделом","unique"),
  ("Первый урок","Инструкторские","За первую проведённую лекцию","common"),("Наставник","Инструкторские","За помощь стажёрам","rare"),("Мастер БЭ","Инструкторские","За качественное проведение экзаменов","epic"),("Золотой инструктор","Инструкторские","За высокий уровень подготовки состава","legendary"),("Лучший наставник","Инструкторские","За выдающееся наставничество","unique"),
