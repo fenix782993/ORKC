@@ -639,3 +639,63 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .management-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .management-actions button{flex:1}
 @media(max-width:760px){.management-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.management-grid{grid-template-columns:1fr}.management-fields{grid-template-columns:1fr}.management-fields label:last-child{grid-column:auto}}
+
+/* Disciplinary journal — compact, readable and responsive. */
+.discipline-card{display:grid;gap:14px;padding:clamp(16px,2vw,22px)!important}
+.discipline-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.discipline-person-head{min-width:0}.discipline-person-head h2{margin:0 0 5px;font-size:clamp(17px,2vw,21px)}
+.discipline-person-head p{margin:0;font-size:12px}
+.discipline-meta-line{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(112,181,255,.13);border-radius:11px;background:rgba(4,14,27,.42);font-size:11px;color:#91a9c5}
+.discipline-meta-line b{color:#eef6ff;font-size:11px}
+.discipline-progress-line{display:grid;grid-template-columns:58px 1fr 40px;align-items:center;gap:10px;font-size:11px;color:#9eb4cf}
+.discipline-progress-track{height:6px;overflow:hidden;border-radius:20px;background:rgba(255,255,255,.08)}
+.discipline-progress-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4c9fff,#8a78ff)}
+.discipline-wizard{display:grid;gap:12px;padding:16px;border:1px solid rgba(99,177,255,.2);border-radius:14px;background:rgba(8,24,44,.55)}
+.discipline-wizard-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.discipline-wizard-head h3{margin:0 0 4px;font-size:15px}.discipline-wizard-head p{margin:0;font-size:11px}
+.discipline-topic{display:grid;gap:10px;padding:14px;border:1px solid rgba(113,177,255,.14);border-radius:12px;background:rgba(255,255,255,.018)}
+.discipline-topic-head{display:flex;align-items:center;gap:10px;min-width:0}
+.discipline-topic-number{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:8px;background:rgba(82,156,238,.15);color:#9bcfff;font-size:11px}
+.discipline-topic-title{display:grid;gap:3px;flex:1;min-width:0}.discipline-topic-title b{font-size:12px}.discipline-topic-title small{font-size:10px;color:#829bb8}
+.discipline-upload{min-height:110px!important;padding:12px!important;display:flex;flex-direction:row!important;justify-content:flex-start!important;text-align:left!important}
+.discipline-upload .upload-icon{flex:0 0 34px}.discipline-upload b{font-size:11px}.discipline-upload small{white-space:normal!important}
+.discipline-file-list{display:flex;gap:6px;flex-wrap:wrap;color:#94b4d7;font-size:10px}
+.discipline-file-list span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 8px;border-radius:7px;background:rgba(92,161,231,.1)}
+.discipline-wizard textarea{width:100%;box-sizing:border-box}
+.discipline-submit-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid rgba(113,177,255,.13)}
+.discipline-submit-foot button{min-width:220px}
+.discipline-review-list{display:grid;gap:10px}.discipline-review-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.discipline-review-actions{display:flex;gap:8px;flex-wrap:wrap}.discipline-review-actions button{flex:1}
+.discipline-review{display:grid;gap:10px}.discipline-review textarea{width:100%;box-sizing:border-box}
+.discipline-clear-btn{justify-self:end}.discipline-monitor{margin-bottom:14px}
+.discipline-time-head,.discipline-time-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(100px,.8fr) minmax(95px,.55fr);align-items:center;gap:12px}
+.discipline-time-head{padding:9px 10px;color:#7895b6;font-size:9px;letter-spacing:.1em}
+.discipline-time-row{padding:11px 10px;border-top:1px solid rgba(113,177,255,.11);font-size:11px}
+.discipline-time-number{color:#efc56f;font-size:10px}
+@media(max-width:640px){.discipline-meta-line{gap:7px 12px}.discipline-time-head,.discipline-time-row{grid-template-columns:minmax(0,1fr) minmax(80px,.8fr)}.discipline-time-head span:last-child,.discipline-time-row .discipline-time-number{display:none}.discipline-submit-foot{align-items:stretch;flex-direction:column}.discipline-submit-foot button{width:100%;min-width:0}.discipline-topic-head{flex-wrap:wrap}.discipline-review-actions{flex-direction:column}}
+/* Leadership tiers use a clear red name in structure and staff cards. */
+.org-chain-node.org-curator .org-person-info b,.org-chain-node.org-chief .org-person-info b,.org-chain-node.org-deputy .org-person-info b{color:#ff626f!important;text-shadow:0 0 12px rgba(255,67,86,.28)!important}
+
+/* Structure hierarchy refresh */
+.org-chart-two-rows{display:grid;gap:0;padding:clamp(12px,2vw,22px);border:1px solid rgba(116,166,220,.15);border-radius:18px;background:linear-gradient(145deg,rgba(11,20,36,.92),rgba(6,12,24,.92));overflow:hidden}
+.org-leadership-top{display:flex;justify-content:center;max-width:560px;width:100%;margin:0 auto}
+.org-leadership-top .org-chain-node{width:100%;border-color:rgba(255,76,99,.42);box-shadow:0 0 28px rgba(255,61,84,.08)}
+.org-leadership-top .org-chain-title{color:#ff6475}
+.org-row-connector{height:30px;display:flex;justify-content:center;position:relative}
+.org-row-connector:before{content:"";width:1px;background:linear-gradient(rgba(255,86,107,.65),rgba(107,157,214,.45))}
+.org-row-connector span{position:absolute;bottom:0;width:7px;height:7px;border-radius:50%;background:#ff6475;box-shadow:0 0 12px rgba(255,86,107,.55)}
+.org-chain-scroll{width:100%;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:thin}
+.org-chain{display:flex;align-items:stretch;justify-content:center;gap:12px;min-width:max-content}
+.org-chain-node{flex:1 1 220px;min-width:205px;max-width:310px;padding:15px;border:1px solid rgba(112,166,224,.18);border-radius:14px;background:rgba(16,29,49,.76)}
+.org-chain-node .org-chain-title{font-size:12px;letter-spacing:.08em;font-weight:850}
+.org-chain-node .muted{font-size:10px;margin:5px 0 12px}
+.org-people{display:grid;gap:7px}
+.org-person{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;padding:10px;border:1px solid rgba(120,165,218,.14);border-radius:10px;background:rgba(255,255,255,.025);text-align:left;cursor:pointer}
+.org-person-info{display:grid;gap:4px;min-width:0}.org-person-info b{font-size:12px;overflow-wrap:anywhere}.org-person-info small{font-size:9px;color:#8da5c2}
+.org-person em{font-size:9px;color:#8ca8c9;font-style:normal;white-space:nowrap}
+.org-chain-link{display:flex;align-items:center;min-width:12px}.org-chain-link span{width:100%;height:1px;background:linear-gradient(90deg,rgba(255,86,107,.35),rgba(105,151,208,.45))}
+.org-vacant{padding:13px 8px;text-align:center;border:1px dashed rgba(125,163,207,.2);border-radius:9px;color:#7188a5;font-size:10px}
+.org-structure-footer{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:12px 14px;border-top:1px solid rgba(112,166,224,.14);font-size:10px;letter-spacing:.09em;color:#8da5c2}
+.org-structure-footer b{color:#f2f6ff;font-size:16px}
+.org-chief .org-person-info b,.org-deputy .org-person-info b,.org-leadership .org-person-info b{color:#ff6475!important}
+@media(max-width:700px){.org-chain{justify-content:flex-start}.org-chain-node{min-width:220px}.org-leadership-top{max-width:none}.org-chart-two-rows{padding:10px}}

@@ -197,6 +197,14 @@ CREATE TABLE IF NOT EXISTS achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,use
    except sqlite3.OperationalError:pass
    try:c.execute("ALTER TABLE users ADD COLUMN rank TEXT")
    except sqlite3.OperationalError:pass
+  # Ensure every fresh/test database receives the presence table as part of init().
+  # This is intentionally inside init() because tests and maintenance jobs call it
+  # again after switching DB_PATH.
+  if DATABASE_URL:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  else:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  c.commit()
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
    if DATABASE_URL:c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?) ON CONFLICT(nickname) DO NOTHING",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
@@ -339,14 +347,8 @@ def process_deadlines():
    c.execute("UPDATE employee_presence SET activity_status='active',until_date=NULL,note='',updated_by='Система',updated_at=? WHERE user_id=?",(stamp,x["user_id"]))
    c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Отпуск завершён","Срок отпуска истёк. Статус активности автоматически возвращён на «Активный».","success",stamp))
    c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Отпуск завершён автоматически","Статус возвращён на активный",stamp))
-  expired=[dict(x) for x in c.execute("SELECT r.id,r.user_id,u.nickname FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.status='active' AND r.due_at<=?",(stamp,))]
-  for x in expired:
-   c.execute("UPDATE employee_reprimands SET status='expired' WHERE id=? AND status='active'",(x["id"],))
-   c.execute("UPDATE users SET status='removed' WHERE id=? AND status='approved'",(x["user_id"],))
-   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(x["user_id"],"Срок выговора истёк","Выговор №"+str(x["id"])+" не был закрыт за 5 суток. Вы исключены из отдела.","danger",stamp))
-   c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Система",x["nickname"],"Исключение за незакрытый выговор","Выговор №"+str(x["id"]),stamp))
-   leaders=c.execute("SELECT id FROM users WHERE status='approved' AND (role IN ('Начальник отдела','Заместитель начальника') OR lower(nickname)=lower(?))",(OWNER,)).fetchall()
-   for leader in leaders:c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(leader["id"],"Автоматическое исключение из ОРЛС","Сотрудник "+x["nickname"]+" исключён: не снял выговор №"+str(x["id"])+" за 5 суток.","danger",stamp))
+  # Reprimands do not expire automatically. They remain active until a manager
+  # reviews the employee's complete evidence bundle and clears the reprimand.
   c.commit()
 @app.get("/api/me")
 def get_me(req:Request):
@@ -701,12 +703,18 @@ def issue_employee_reprimand(req:Request,uid:int=Form(...),article:str=Form(...)
  with connect() as c:
   target=c.execute("SELECT id,nickname,role,status FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved":raise HTTPException(404,"Активный сотрудник не найден.")
-  issued=now();due=(datetime.now(timezone.utc)+__import__("datetime").timedelta(days=5)).isoformat()
+  # One active reprimand per employee prevents duplicate evidence flows.
+  active=c.execute("SELECT id FROM employee_reprimands WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(uid,)).fetchone()
+  if active:raise HTTPException(409,"У сотрудника уже есть действующий выговор. Сначала закройте его.")
+  issued=now()
+  # Keep due_at populated for compatibility; it is not used as a deadline.
+  due=issued
   if DATABASE_URL:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?) RETURNING id",(uid,article,details,actor["nickname"],issued,due)).fetchone()["id"]
   else:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?)",(uid,article,details,actor["nickname"],issued,due)).lastrowid
-  for key,title,count in disciplinary_criteria(target["role"]):
-   c.execute("INSERT INTO disciplinary_tasks(reprimand_id,category,title,required) VALUES(?,?,?,?)",(rid,key,title,count))
-  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Вам выдан внутренний выговор","Статья ВУ: "+article+". Срок: 5 суток. Задания для снятия выговора доступны в разделе «Снятие выговора».","warning",issued))
+  # Criteria are not rendered as a checklist. The employee adds the evidence topics
+  # required for the single, final review in the history screen.
+  c.execute("INSERT INTO disciplinary_tasks(reprimand_id,category,title,required) VALUES(?,?,?,?)",(rid,"evidence","Фотоотчёт по нарушению",1))
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Вам выдан внутренний выговор","Статья ВУ: "+article+". КД и автоматического срока нет. Подготовьте материалы и отправьте их одним отчётом в разделе «История выговоров».","warning",issued))
   c.commit()
  audit(actor["nickname"],target["nickname"],"Выдан внутренний выговор","№"+str(rid)+" · "+article)
  return {"ok":True,"id":rid,"due_at":due}
@@ -743,8 +751,9 @@ def delete_employee_reprimand(rid:int,req:Request):
 def get_disciplinary(req:Request):
  u=require_user(req);process_deadlines()
  with connect() as c:
-  if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
-  else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
+  # Include current and former employees; their disciplinary history belongs to their dossier.
+  if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role,u.status AS employee_status FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
+  else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role,u.status AS employee_status FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
   for r in rows:
    r["tasks"]=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(r["id"],))]
    try:
@@ -1067,6 +1076,7 @@ def remove(uid:int,req:Request):
   if not t:raise HTTPException(404,"Не найден.")
   if is_owner(dict(t)):raise HTTPException(403,"Владельца нельзя снять.")
   if not is_owner(actor) and t["role"] in ("Начальник отдела","Заместитель начальника"):raise HTTPException(403,"Только владелец может снять руководство.")
+  # Reprimand history is intentionally retained when an employee leaves the department.
   c.execute("UPDATE users SET status='removed' WHERE id=?",(uid,))
   stamp=now()
   leaders=c.execute("SELECT id FROM users WHERE status='approved' AND (role IN ('Начальник отдела','Заместитель начальника') OR lower(nickname)=lower(?))",(OWNER,)).fetchall()
