@@ -197,6 +197,14 @@ CREATE TABLE IF NOT EXISTS achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,use
    except sqlite3.OperationalError:pass
    try:c.execute("ALTER TABLE users ADD COLUMN rank TEXT")
    except sqlite3.OperationalError:pass
+  # Ensure every fresh/test database receives the presence table as part of init().
+  # This is intentionally inside init() because tests and maintenance jobs call it
+  # again after switching DB_PATH.
+  if DATABASE_URL:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  else:
+   c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  c.commit()
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
    if DATABASE_URL:c.execute("INSERT INTO users(nickname,password,game_mask,role,requested_role,status,created) VALUES(?,?,?,?,?,'approved',?) ON CONFLICT(nickname) DO NOTHING",(OWNER,password_hash(pw),OWNER,"Заместитель начальника","Заместитель начальника",now()))
