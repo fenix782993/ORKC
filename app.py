@@ -16,7 +16,7 @@ ROOT=Path(__file__).parent; STATIC=ROOT/"static"; UPLOADS=Path(os.getenv("UPLOAD
 STATIC.mkdir(exist_ok=True); UPLOADS.mkdir(parents=True,exist_ok=True)
 DATABASE_URL=os.getenv("DATABASE_URL","").strip(); DB=os.getenv("DB_PATH",str(ROOT/"orls.db")); OWNER="Fenix_Rudcov"
 PG_POOL=ConnectionPool(DATABASE_URL,min_size=1,max_size=10,timeout=8,kwargs={"row_factory":dict_row,"prepare_threshold":None}) if DATABASE_URL else None
-ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Куратор ОРЛС"]
+ROLES=["Стажёр","Инструктор","Старший инструктор","Заместитель начальника","Начальник отдела","Руководство","Куратор ОРЛС"]
 DEFAULT_TASK_SECTIONS=[{"name":"Экзамены","title":"Провести базовый экзамен","count":5,"screenshots":2},{"name":"Лекции","title":"Провести лекцию для рядового состава","count":3,"screenshots":2},{"name":"Практики задержания","title":"Провести практику задержания","count":2,"screenshots":2}]
 def program_config():
  with connect() as c:r=c.execute("SELECT criteria FROM program_config WHERE id=1").fetchone()
@@ -222,7 +222,7 @@ def me(req):
   x=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone();return dict(x) if x else None
 def is_owner(u):return bool(u and u.get("nickname","").casefold()==OWNER.casefold())
 def approved(u):return bool(u and u["status"]=="approved")
-def manager(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС"))
+def manager(u):return approved(u) and (is_owner(u) or u["role"] in ("Начальник отдела","Заместитель начальника","Руководство","Куратор ОРЛС"))
 def can_review(u):return manager(u)
 def require_user(req):
  u=me(req)
@@ -404,7 +404,7 @@ def update_presence(uid:int,req:Request,activity_status:str=Form(...),until_date
 def roster(req:Request):
  u=require_user(req)
  with connect() as c:
-  rows=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.rank,u.role,u.status,u.avatar,u.join_date,u.created,COALESCE(ep.activity_status,'active') AS activity_status,ep.until_date AS activity_until,COALESCE(ep.note,'') AS activity_note,ep.updated_by AS activity_updated_by,ep.updated_at AS activity_updated_at FROM users u LEFT JOIN employee_presence ep ON ep.user_id=u.id WHERE u.status IN ('approved','removed') ORDER BY CASE u.role WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,u.nickname")]
+  rows=[dict(x) for x in c.execute("SELECT u.id,u.nickname,u.game_mask,u.rank,u.role,u.status,u.avatar,u.join_date,u.created,COALESCE(ep.activity_status,'active') AS activity_status,ep.until_date AS activity_until,COALESCE(ep.note,'') AS activity_note,ep.updated_by AS activity_updated_by,ep.updated_at AS activity_updated_at FROM users u LEFT JOIN employee_presence ep ON ep.user_id=u.id WHERE u.status IN ('approved','removed') ORDER BY CASE u.role WHEN 'Руководство' THEN 0 WHEN 'Начальник отдела' THEN 1 WHEN 'Заместитель начальника' THEN 2 WHEN 'Старший инструктор' THEN 3 WHEN 'Инструктор' THEN 4 ELSE 5 END,u.nickname")]
  return {"people":rows,"owner":is_owner(u)}
 def task_photos(value):
  try:
@@ -710,6 +710,35 @@ def issue_employee_reprimand(req:Request,uid:int=Form(...),article:str=Form(...)
   c.commit()
  audit(actor["nickname"],target["nickname"],"Выдан внутренний выговор","№"+str(rid)+" · "+article)
  return {"ok":True,"id":rid,"due_at":due}
+
+@app.delete("/api/admin/disciplinary/{rid}")
+def delete_employee_reprimand(rid:int,req:Request):
+ actor=require_user(req)
+ if not manager(actor):raise HTTPException(403,"Удалять выговоры может только руководство.")
+ with connect() as c:
+  rep=c.execute("SELECT r.*,u.nickname FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.id=?",(rid,)).fetchone()
+  if not rep:raise HTTPException(404,"Выговор не найден.")
+  tasks=[dict(x) for x in c.execute("SELECT photos FROM disciplinary_tasks WHERE reprimand_id=?",(rid,))]
+  media_names=[]
+  for task in tasks:
+   try:
+    for path in json.loads(task.get("photos") or "[]"):
+     if isinstance(path,str) and (path.startswith("/media/") or path.startswith("/uploads/")):media_names.append(path.rsplit("/",1)[-1])
+   except Exception:pass
+  c.execute("DELETE FROM disciplinary_tasks WHERE reprimand_id=?",(rid,))
+  c.execute("DELETE FROM employee_reprimands WHERE id=?",(rid,));c.commit()
+ if DATABASE_URL and media_names:
+  with connect() as c:
+   for name in media_names:c.execute("DELETE FROM media WHERE id=?",(name,))
+   c.commit()
+ else:
+  for name in media_names:
+   if Path(name).name==name:
+    try:(UPLOADS/name).unlink(missing_ok=True)
+    except OSError:pass
+ audit(actor["nickname"],rep["nickname"],"Удалён внутренний выговор","№"+str(rid)+" · "+rep["article"])
+ return {"ok":True,"deleted_id":rid}
+
 @app.get("/api/disciplinary")
 def get_disciplinary(req:Request):
  u=require_user(req);process_deadlines()
@@ -1020,7 +1049,7 @@ def role_action(uid:int,req:Request,role:str=Form(...)):
  actor=require_user(req)
  if not manager(actor):raise HTTPException(403,"Нет прав.")
  if role not in ROLES:raise HTTPException(400,"Неизвестная должность.")
- if role=="Куратор ОРЛС" and not (is_owner(actor) or actor["role"] in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС")):raise HTTPException(403,"Назначить куратора могут только руководство или куратор ОРЛС.")
+ if role=="Куратор ОРЛС" and not (is_owner(actor) or actor["role"] in ("Начальник отдела","Заместитель начальника","Руководство","Куратор ОРЛС")):raise HTTPException(403,"Назначить куратора могут только руководство или куратор ОРЛС.")
  with connect() as c:
   target=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
   if not target:raise HTTPException(404,"Сотрудник не найден.")
@@ -1108,7 +1137,7 @@ if(PAGE==="auth")auth();else if(PAGE==="pending")pending();else if(USER&&USER.st
 
 
 def leadership_only(u):
- return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника","Куратор ОРЛС"))
+ return approved(u) and (is_owner(u) or u.get("role") in ("Начальник отдела","Заместитель начальника","Руководство","Куратор ОРЛС"))
 @app.get("/api/blacklist")
 def get_blacklist(req:Request):
  u=require_user(req);today=datetime.now(timezone.utc).date().isoformat()
