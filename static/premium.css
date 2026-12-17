@@ -715,3 +715,30 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .org-instructor .org-person-info .role-name,
 .org-trainee .org-person-info .role-name{color:var(--role-color,#EAF2FF)!important;text-shadow:none!important}
 .org-leadership .org-person-info .role-name{color:#FF586B!important;text-shadow:0 0 12px rgba(255,88,107,.28)!important}
+
+/* === ORLS role identity palette: only the Руководство role is red === */
+.role-name{display:inline-block;color:var(--role-color,#EAF2FF)!important;background:none!important;-webkit-text-fill-color:currentColor!important;text-shadow:0 0 12px color-mix(in srgb,var(--role-color,#EAF2FF) 28%,transparent)!important;font-weight:850!important}
+.role-name.role-leadership{color:#FF586B!important;-webkit-text-fill-color:#FF586B!important;text-shadow:0 0 13px rgba(255,88,107,.38)!important}
+.role-name.role-chief{background:linear-gradient(100deg,#FFE29A 0%,#F5B84B 48%,#D98A35 100%)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;text-shadow:0 0 13px rgba(245,190,90,.24)!important}
+.role-name.role-deputy{background:linear-gradient(100deg,#D9C7FF 0%,#A78BFA 48%,#7C6CE8 100%)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;text-shadow:0 0 13px rgba(167,139,250,.26)!important}
+.role-name.role-curator{background:linear-gradient(100deg,#9AF5E4 0%,#55D6C2 50%,#25A99D 100%)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important;text-shadow:0 0 13px rgba(85,214,194,.25)!important}
+.role-name.role-senior{background:linear-gradient(100deg,#B8DEFF,#70B8FF,#5485E8)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
+.role-name.role-instructor{background:linear-gradient(100deg,#D5F7B5,#8DD68B,#4CA96B)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
+.role-name.role-trainee{background:linear-gradient(100deg,#E9D9FF,#B8A0D8,#957BC1)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
+/* Remove legacy red overrides for chief/deputy/curator. */
+.org-chain-node.org-chief .org-person-info b,
+.org-chain-node.org-deputy .org-person-info b,
+.org-chain-node.org-curator .org-person-info b,
+.org-chief .org-person-info .role-name,
+.org-deputy .org-person-info .role-name,
+.org-curator .org-person-info .role-name{color:var(--role-color,#EAF2FF)!important;-webkit-text-fill-color:currentColor!important;background:none!important;text-shadow:none!important}
+.org-chain-node.org-chief .org-person-info .role-name.role-chief,
+.org-chain-node.org-deputy .org-person-info .role-name.role-deputy,
+.org-chain-node.org-curator .org-person-info .role-name.role-curator{background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
+.org-chain-node.org-chief{border-color:rgba(245,190,90,.48)!important;background:linear-gradient(145deg,rgba(67,49,23,.72),rgba(13,19,31,.98) 72%)!important;box-shadow:0 10px 30px rgba(245,190,90,.07),inset 0 1px rgba(255,226,154,.12)}
+.org-chain-node.org-deputy{border-color:rgba(167,139,250,.48)!important;background:linear-gradient(145deg,rgba(48,35,83,.76),rgba(13,19,31,.98) 72%)!important;box-shadow:0 10px 30px rgba(167,139,250,.08),inset 0 1px rgba(217,199,255,.12)}
+.org-chain-node.org-curator{border-color:rgba(85,214,194,.48)!important;background:linear-gradient(145deg,rgba(19,64,62,.76),rgba(13,19,31,.98) 72%)!important;box-shadow:0 10px 30px rgba(85,214,194,.08),inset 0 1px rgba(154,245,228,.12)}
+.org-chain-node.org-chief .org-chain-title{color:#F5C66B!important}
+.org-chain-node.org-deputy .org-chain-title{color:#BDA9FF!important}
+.org-chain-node.org-curator .org-chain-title{color:#72E4D2!important}
+.org-leadership .org-chain-title{color:#FF586B!important}
