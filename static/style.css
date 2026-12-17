@@ -382,3 +382,24 @@ html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/
 @media(max-width:760px){.sidebar{width:250px!important}.content{margin-left:0!important}}
 
 .former-staff-panel{margin-top:16px}.former-staff-row{width:100%;text-align:left;background:rgba(255,255,255,.025);border:0;border-bottom:1px solid rgba(255,255,255,.06);color:inherit;cursor:pointer;padding:12px 4px}.former-staff-row:hover{background:rgba(255,255,255,.05)}.discipline-review-list{border-top:1px solid rgba(255,255,255,.07)}.discipline-review-list .discipline-topic{padding:12px 0}.discipline-wizard .upload-tile{cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:13px;border:1px dashed rgba(174,130,255,.42);border-radius:10px;background:rgba(105,67,150,.08)}.discipline-wizard .upload-tile input{display:block;max-width:100%;font-size:10px}.discipline-wizard .upload-tile b{font-size:11px}.discipline-wizard .upload-tile small{font-size:9px;color:#91a1bb}.discipline-card{gap:12px}.discipline-card .discipline-topic{padding:10px 0}
+
+/* ORLS discipline premium glass layout */
+.discipline-card,.discipline-wizard,.discipline-monitor{background:linear-gradient(145deg,rgba(35,25,57,.76),rgba(10,15,34,.88));border:1px solid rgba(183,139,255,.2);box-shadow:0 16px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07);backdrop-filter:blur(16px);border-radius:18px}
+.discipline-card{animation:disciplineIn .38s ease both}
+@keyframes disciplineIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.discipline-elapsed{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.discipline-elapsed span{min-width:66px;padding:8px 10px;border:1px solid rgba(173,131,255,.17);background:rgba(255,255,255,.045);border-radius:10px;display:grid;justify-items:center;gap:3px}
+.discipline-elapsed b{font-size:17px;font-variant-numeric:tabular-nums;color:#f1ddff}
+.discipline-elapsed small{font-size:8px;letter-spacing:.1em;color:#a89abc}
+.discipline-topic{border-top:1px solid rgba(255,255,255,.07)}
+.discipline-wizard .upload-tile{border:1px dashed rgba(191,139,255,.42);background:rgba(124,76,165,.09);border-radius:12px;padding:14px;transition:.2s}
+.discipline-wizard .upload-tile:hover{border-color:rgba(255,112,166,.7);background:rgba(155,76,145,.13)}
+.discipline-file-list span{border:1px solid rgba(142,112,196,.2);background:rgba(123,86,170,.13);border-radius:7px;padding:6px 9px}
+.discipline-submit-foot{position:sticky;bottom:10px;background:rgba(16,14,34,.92);backdrop-filter:blur(14px);border:1px solid rgba(186,142,255,.17);border-radius:12px;padding:12px;z-index:2}
+.discipline-admin-actions{display:flex;justify-content:flex-end;margin-top:12px}
+.org-chart-two-rows .org-leadership-top{display:flex;justify-content:center;margin:0 auto 8px;width:min(100%,520px)}
+.org-chart-two-rows .org-leadership-top .org-chain-node{width:100%;max-width:520px;flex-basis:auto;border-color:rgba(245,194,111,.5);background:radial-gradient(ellipse at 50% 0%,rgba(215,160,72,.19),transparent 65%),linear-gradient(145deg,rgba(42,30,20,.96),rgba(9,15,28,.98))}
+.org-chart-two-rows .org-leadership-top .org-chain-title{color:#f5d69c;text-align:center}
+.org-chart-two-rows .org-leadership-top .org-people{justify-items:center}
+.org-chart-two-rows .org-leadership-top .org-person{max-width:430px}
+@media(prefers-reduced-motion:reduce){.discipline-card{animation:none}}
