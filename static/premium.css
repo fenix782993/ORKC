@@ -726,12 +726,10 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .role-name.role-instructor{background:linear-gradient(100deg,#D5F7B5,#8DD68B,#4CA96B)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
 .role-name.role-trainee{background:linear-gradient(100deg,#E9D9FF,#B8A0D8,#957BC1)!important;background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
 /* Remove legacy red overrides for chief/deputy/curator. */
-.org-chain-node.org-chief .org-person-info b,
-.org-chain-node.org-deputy .org-person-info b,
-.org-chain-node.org-curator .org-person-info b,
-.org-chief .org-person-info .role-name,
-.org-deputy .org-person-info .role-name,
-.org-curator .org-person-info .role-name{color:var(--role-color,#EAF2FF)!important;-webkit-text-fill-color:currentColor!important;background:none!important;text-shadow:none!important}
+.org-chain-node.org-chief .org-person-info b:not(.role-name),
+.org-chain-node.org-deputy .org-person-info b:not(.role-name),
+.org-chain-node.org-curator .org-person-info b:not(.role-name){color:var(--role-color,#EAF2FF)!important;text-shadow:none!important}
+.org-chief .org-person-info .role-name,.org-deputy .org-person-info .role-name,.org-curator .org-person-info .role-name{color:var(--role-color,#EAF2FF)!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}
 .org-chain-node.org-chief .org-person-info .role-name.role-chief,
 .org-chain-node.org-deputy .org-person-info .role-name.role-deputy,
 .org-chain-node.org-curator .org-person-info .role-name.role-curator{background-clip:text!important;-webkit-background-clip:text!important;-webkit-text-fill-color:transparent!important}
