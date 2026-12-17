@@ -703,9 +703,10 @@ def issue_employee_reprimand(req:Request,uid:int=Form(...),article:str=Form(...)
   due=issued
   if DATABASE_URL:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?) RETURNING id",(uid,article,details,actor["nickname"],issued,due)).fetchone()["id"]
   else:rid=c.execute("INSERT INTO employee_reprimands(user_id,article,details,issued_by,issued_at,due_at) VALUES(?,?,?,?,?,?)",(uid,article,details,actor["nickname"],issued,due)).lastrowid
-  for key,title,count in disciplinary_criteria(target["role"]):
-   c.execute("INSERT INTO disciplinary_tasks(reprimand_id,category,title,required) VALUES(?,?,?,?)",(rid,key,title,count))
-  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Вам выдан внутренний выговор","Статья ВУ: "+article+". Сроков и КД нет. Для снятия отправьте единый фотоотчёт в разделе «История выговоров».","warning",issued))
+  # Criteria are not rendered as a checklist. The employee adds the evidence topics
+  # required for the single, final review in the history screen.
+  c.execute("INSERT INTO disciplinary_tasks(reprimand_id,category,title,required) VALUES(?,?,?,?)",(rid,"evidence","Фотоотчёт по нарушению",1))
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Вам выдан внутренний выговор","Статья ВУ: "+article+". КД и автоматического срока нет. Подготовьте материалы и отправьте их одним отчётом в разделе «История выговоров».","warning",issued))
   c.commit()
  audit(actor["nickname"],target["nickname"],"Выдан внутренний выговор","№"+str(rid)+" · "+article)
  return {"ok":True,"id":rid,"due_at":due}
