@@ -332,7 +332,7 @@ async function openTraineeReview(uid,step=0){
 }
 async function promoteTrainee(id){if(!confirm('Все разделы зачтены. Назначить сотрудника инструктором?'))return;try{await api('/api/internship/bundle/'+id+'/approve',{method:'POST'});toast('Сотрудник назначен инструктором');renderReviews()}catch(e){toast(e.message)}}
 async function reviewTask(id,decision){try{await api('/api/internship/'+id+'/'+decision,{method:'POST',body:formData({note:$('#note'+id)?.value||''})});toast(decision==='approve'?'Скриншот зачтён':'Работа отклонена');renderReviews()}catch(e){toast(e.message)}}
-const ROLE_COLORS={"Руководство":"#FF586B","Начальник отдела":"#F5C66B","Заместитель начальника":"#A78BFA","Куратор ОРЛС":"#55D6C2","Старший инструктор":"#70B8FF","Инструктор":"#8DD68B","Стажёр":"#B8A0D8"};
+const ROLE_COLORS={"Руководство":"#FF586B","Начальник отдела":"#F472B6","Заместитель начальника":"#A78BFA","Куратор ОРЛС":"#F59E0B","Старший инструктор":"#70B8FF","Инструктор":"#8DD68B","Стажёр":"#B8A0D8"};
 const ROLE_CLASSES={"Руководство":"role-leadership","Начальник отдела":"role-chief","Заместитель начальника":"role-deputy","Куратор ОРЛС":"role-curator","Старший инструктор":"role-senior","Инструктор":"role-instructor","Стажёр":"role-trainee"};
 const roleColor=role=>ROLE_COLORS[role]||'#EAF2FF';
 const roleName=(nickname,role)=>'<b class="role-name '+(ROLE_CLASSES[role]||'role-default')+'" style="--role-color:'+roleColor(role)+'">'+esc(nickname)+'</b>';
