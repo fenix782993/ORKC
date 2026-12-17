@@ -375,7 +375,7 @@ async function renderStructure(){
   const people=Array.isArray(d?.people)?d.people:[];
   rosterData=people;
   const active=people.filter(p=>p&&p.status==='approved');
-  const leadership=active.filter(p=>p.role==='Руководство'||p.role==='Владелец'||p.nickname==='Fenix_Rudcov');
+  const leadership=active.filter(p=>p.role==='Руководство');
   const leaderIds=new Set(leadership.map(p=>String(p.id)));
   const sections=[
    {role:'Начальник отдела',subtitle:'Руководитель отдела',kind:'chief'},
