@@ -4,10 +4,7 @@ async function renderStructure(){
   if(currentPage!=='structure')return;
   const allPeople=Array.isArray(response?.people)?response.people:[];
   rosterData=allPeople.filter(p=>p&&p.status==='approved');
-  const ownerPeople=rosterData.filter(p=>p.nickname==='Fenix_Rudcov'||p.role==='Руководство');
-  const leadershipPeople=rosterData.filter(p=>p.role==='Руководство'&&p.nickname!=='Fenix_Rudcov');
-  const unique=[...new Map([...ownerPeople,...leadershipPeople].map(p=>[String(p.id),p])).values()];
-  const leaders=unique.length?unique:rosterData.filter(p=>['Руководство','Владелец'].includes(p.role));
+  const leaders=rosterData.filter(p=>p.role==='Руководство'&&p.nickname!=='Fenix_Rudcov');
   const roleColors={'Руководство':'#FF586B','Владелец':'#FF586B','Начальник отдела':'#FF586B','Заместитель начальника':'#FF586B','Куратор ОРЛС':'#75C5FF','Старший инструктор':'#F29BC1','Инструктор':'#70C9E8','Стажёр':'#91D9B2'};
   const person=p=>'<button class="org-person" data-org-person="'+esc(p.id)+'"><span class="org-person-info"><b style="color:'+(roleColors[p.role]||'#EAF2FF')+';text-shadow:0 0 12px currentColor">'+esc(p.nickname)+'</b><small>'+esc(p.rank||'Звание не указано')+' · '+esc(p.game_mask||'Маска не указана')+'</small><small>'+presenceHtml(p)+'</small></span><em>ПРОФИЛЬ →</em></button>';
   const node=(role,subtitle,kind,peopleOverride)=>{
@@ -374,8 +371,8 @@ async function renderStructure(){
   if(currentPage!=='structure')return;
   const people=Array.isArray(d?.people)?d.people:[];
   rosterData=people;
-  const active=people.filter(p=>p&&p.status==='approved');
-  const leadership=active.filter(p=>p.role==='Руководство');
+  const active=people.filter(p=>p&&p.status==='approved').map(p=>p.nickname==='Fenix_Rudcov'?{...p,role:'Заместитель начальника'}:p);
+  const leadership=active.filter(p=>p.role==='Руководство'&&p.nickname!=='Fenix_Rudcov');
   const leaderIds=new Set(leadership.map(p=>String(p.id)));
   const sections=[
    {role:'Начальник отдела',subtitle:'Руководитель отдела',kind:'chief'},
