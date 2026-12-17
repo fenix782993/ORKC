@@ -699,3 +699,10 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .org-structure-footer b{color:#f2f6ff;font-size:16px}
 .org-chief .org-person-info b,.org-deputy .org-person-info b,.org-leadership .org-person-info b{color:#ff6475!important}
 @media(max-width:700px){.org-chain{justify-content:flex-start}.org-chain-node{min-width:220px}.org-leadership-top{max-width:none}.org-chart-two-rows{padding:10px}}
+
+/* ORLS hierarchy: only the leadership role is red */
+.role-name{color:var(--role-color,#EAF2FF)!important}
+.org-leadership .role-name{color:#FF586B!important;text-shadow:0 0 12px rgba(255,88,107,.28)}
+.org-chief .role-name,.org-deputy .role-name,.org-curator .role-name,.org-senior .role-name,.org-instructor .role-name,.org-trainee .role-name{color:var(--role-color,#EAF2FF)!important;text-shadow:none}
+.discipline-time-row{grid-template-columns:minmax(120px,1fr) minmax(90px,.8fr) minmax(100px,.7fr)}
+.discipline-time-number{white-space:nowrap;font-variant-numeric:tabular-nums}
