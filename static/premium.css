@@ -740,3 +740,33 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .org-chain-node.org-deputy .org-chain-title{color:#BDA9FF!important}
 .org-chain-node.org-curator .org-chain-title{color:#72E4D2!important}
 .org-leadership .org-chain-title{color:#FF586B!important}
+
+/* FINAL OVERRIDE — flat nickname colors, no gradients. */
+.role-name,
+.org-chain-node .org-person-info .role-name,
+.org-chain-node.org-chief .org-person-info .role-name,
+.org-chain-node.org-deputy .org-person-info .role-name,
+.org-chain-node.org-curator .org-person-info .role-name{
+  background:none!important;
+  background-image:none!important;
+  background-clip:border-box!important;
+  -webkit-background-clip:border-box!important;
+  color:var(--role-color,#EAF2FF)!important;
+  -webkit-text-fill-color:var(--role-color,#EAF2FF)!important;
+  text-shadow:none!important;
+  font-weight:850!important;
+}
+.org-chain-node.org-leadership .org-person-info .role-name,
+.org-chain-node.org-leadership .role-name.role-leadership,
+.org-leadership .org-person-info .role-name{
+  color:#FF586B!important;-webkit-text-fill-color:#FF586B!important;
+}
+.org-chain-node.org-chief .org-person-info .role-name.role-chief{
+  color:#F472B6!important;-webkit-text-fill-color:#F472B6!important;
+}
+.org-chain-node.org-deputy .org-person-info .role-name.role-deputy{
+  color:#A78BFA!important;-webkit-text-fill-color:#A78BFA!important;
+}
+.org-chain-node.org-curator .org-person-info .role-name.role-curator{
+  color:#F59E0B!important;-webkit-text-fill-color:#F59E0B!important;
+}
