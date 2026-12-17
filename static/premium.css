@@ -706,3 +706,12 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .org-chief .role-name,.org-deputy .role-name,.org-curator .role-name,.org-senior .role-name,.org-instructor .role-name,.org-trainee .role-name{color:var(--role-color,#EAF2FF)!important;text-shadow:none}
 .discipline-time-row{grid-template-columns:minmax(120px,1fr) minmax(90px,.8fr) minmax(100px,.7fr)}
 .discipline-time-number{white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Final role-color specificity: leadership alone is red. */
+.org-chief .org-person-info .role-name,
+.org-deputy .org-person-info .role-name,
+.org-curator .org-person-info .role-name,
+.org-senior .org-person-info .role-name,
+.org-instructor .org-person-info .role-name,
+.org-trainee .org-person-info .role-name{color:var(--role-color,#EAF2FF)!important;text-shadow:none!important}
+.org-leadership .org-person-info .role-name{color:#FF586B!important;text-shadow:0 0 12px rgba(255,88,107,.28)!important}
