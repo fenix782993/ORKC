@@ -743,8 +743,9 @@ def delete_employee_reprimand(rid:int,req:Request):
 def get_disciplinary(req:Request):
  u=require_user(req);process_deadlines()
  with connect() as c:
-  if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
-  else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
+  # Include current and former employees; their disciplinary history belongs to their dossier.
+  if manager(u):rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role,u.status AS employee_status FROM employee_reprimands r JOIN users u ON u.id=r.user_id ORDER BY r.id DESC LIMIT 300")]
+  else:rows=[dict(x) for x in c.execute("SELECT r.*,u.nickname,u.role,u.status AS employee_status FROM employee_reprimands r JOIN users u ON u.id=r.user_id WHERE r.user_id=? ORDER BY r.id DESC",(u["id"],))]
   for r in rows:
    r["tasks"]=[dict(x) for x in c.execute("SELECT * FROM disciplinary_tasks WHERE reprimand_id=? ORDER BY id",(r["id"],))]
    try:
