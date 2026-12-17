@@ -695,6 +695,9 @@ def issue_employee_reprimand(req:Request,uid:int=Form(...),article:str=Form(...)
  with connect() as c:
   target=c.execute("SELECT id,nickname,role,status FROM users WHERE id=?",(uid,)).fetchone()
   if not target or target["status"]!="approved":raise HTTPException(404,"Активный сотрудник не найден.")
+  # One active reprimand per employee prevents duplicate evidence flows.
+  active=c.execute("SELECT id FROM employee_reprimands WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1",(uid,)).fetchone()
+  if active:raise HTTPException(409,"У сотрудника уже есть действующий выговор. Сначала закройте его.")
   issued=now()
   # Keep due_at populated for compatibility; it is not used as a deadline.
   due=issued
