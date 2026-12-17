@@ -187,7 +187,7 @@ async function renderReprimands(){
   const monitor=canReview?'<div class="discipline-monitor panel pad"><div class="section-head"><div><h2>Действующие выговоры</h2><p class="muted">Сколько сотрудник уже не снял взыскание</p></div><span class="badge warn">'+active.length+'</span></div><div class="discipline-time-head"><span>СОТРУДНИК</span><span>СТАТЬЯ ВУ</span><span>НЕ СНЯТ</span></div>'+(active.map(x=>'<div class="discipline-time-row"><b class="discipline-person">'+esc(x.nickname||'—')+'</b><span class="discipline-article">'+esc(x.article||'—')+'</span><b class="discipline-time-number">'+Math.max(0,Number(x.elapsed_days||0))+' дн. '+String(Math.max(0,Number(x.elapsed_hours||0))%24).padStart(2,'0')+' ч.</b></div>').join('')||'<div class="empty">Действующих выговоров нет.</div>')+'</div>':'';
   $('#app').innerHTML=shell('ДИСЦИПЛИНА / ОРЛС','История выговоров','Все выговоры и решения руководства в одном месте.',monitor+'<div class="panel pad"><div class="section-head"><h2>История выговоров</h2><button class="ghost-btn" id="refreshDisc">ОБНОВИТЬ</button></div>'+(cards||'<div class="empty">Выговоров пока нет.</div>')+'</div>');
   const refresh=$('#refreshDisc');if(refresh)refresh.onclick=renderReprimands;
-  $$$('[data-delete-discipline]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Удалить запись о выговоре и все связанные фото?'))return;btn.disabled=true;try{await api('/api/admin/disciplinary/'+btn.dataset.deleteDiscipline,{method:'DELETE'});toast('Запись удалена');await renderReprimands()}catch(e){toast(e.message);btn.disabled=false}});
+  $('[data-delete-discipline]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Удалить запись о выговоре и все связанные фото?'))return;btn.disabled=true;try{await api('/api/admin/disciplinary/'+btn.dataset.deleteDiscipline,{method:'DELETE'});toast('Запись удалена');await renderReprimands()}catch(e){toast(e.message);btn.disabled=false}});
   Array.from(document.querySelectorAll('[data-bundle-files]')).forEach(input=>{input.onchange=()=>{
    const id=Number(input.dataset.bundleFiles),files=Array.from(input.files||[]);
    if(!files.length||files.length>10){toast('Прикрепите от 1 до 10 фотографий');input.value='';return}
@@ -391,7 +391,7 @@ async function renderStructure(){
   const rowHtml=items=>items.map((section,i)=>node(section.role,section.subtitle,section.kind,active.filter(p=>p.role===section.role&&!leaderIds.has(String(p.id))))+(i<items.length-1?'<div class="org-chain-link" aria-hidden="true"><span></span></div>':'')).join('');
   const content='<div class="org-chart-two-rows"><div class="org-leadership-top">'+leaderCard+'</div><div class="org-row-connector"><span></span></div><div class="org-chain-scroll"><div class="org-chain">'+rowHtml(rows[0])+'</div></div><div class="org-row-connector"><span></span></div><div class="org-chain-scroll org-second-scroll"><div class="org-chain">'+rowHtml(rows[1])+'</div></div><div class="org-structure-footer"><span>СОТРУДНИКОВ В СТРУКТУРЕ</span><b>'+active.length+'</b><span>РУКОВОДСТВО: '+leadership.length+'</span></div></div>';
   $('#app').innerHTML=shell('ПОДРАЗДЕЛЕНИЕ / СТРУКТУРА','Структура отдела','Руководство, начальники, заместители, кураторы и инструкторский состав ОРЛС.',content);
-  $$$('[data-org-person]').forEach(button=>button.onclick=()=>personDossier(button.dataset.orgPerson));
+  $('[data-org-person]').forEach(button=>button.onclick=()=>personDossier(button.dataset.orgPerson));
  }catch(e){console.error('renderStructure failed',e);toast('Ошибка загрузки структуры: '+(e.message||'неизвестная ошибка'))}
 }
 
