@@ -107,6 +107,20 @@ async function requestJson(url,opts={}){
   throw error;
  }finally{clearTimeout(timeout)}
 }
+async function waitForServer(){
+ const deadline=Date.now()+120000;let lastError=null;
+ while(Date.now()<deadline){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const response=await fetch('/health',{cache:'no-store',credentials:'same-origin',signal:controller.signal});
+   if(response.ok)return true;
+   lastError=new Error('HTTP '+response.status);
+  }catch(error){lastError=error}
+  finally{clearTimeout(timer)}
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ throw Error('Сервер не отвечает. Подождите минуту и повторите отправку. '+(lastError?.message||''));
+}
 async function api(url,opts={}){
  const method=(opts.method||'GET').toUpperCase();
  if(method==='GET'){
@@ -307,7 +321,7 @@ async function renderInternship(){
   if(!wizardFiles||!wizardBack||!wizardNext)return;
   wizardFiles.onchange=async()=>{const chosen=[...wizardFiles.files];if(chosen.length!==expected){toast('Для раздела «'+internshipSectionLabel(cat)+'» нужно ровно '+expected+' фотографий');wizardFiles.value='';return}wizardNext.disabled=true;const state=$('#wizardFileState'),names=$('#wizardFileNames');if(state)state.textContent='Подготавливаем фото… 0 / '+chosen.length;try{const prepared=[];for(let i=0;i<chosen.length;i++){prepared.push(await prepareInternshipPhoto(chosen[i]));if(state)state.textContent='Подготавливаем фото… '+(i+1)+' / '+chosen.length}const total=prepared.reduce((n,f)=>n+f.size,0);if(total>70*1024*1024)throw new Error('Комплект после сжатия превышает 70 МБ. Разделите загрузку или уменьшите число фото.');internshipWizardFiles[cat.name]=prepared;if(names)names.textContent=prepared.map(f=>f.name).join(', ');if(state)state.textContent=prepared.length+' фото · '+(total/1024/1024).toFixed(1)+' МБ · готовы к отправке';wizardNext.disabled=false}catch(e){if(state)state.textContent='Не удалось подготовить фотографии';toast(e.message||'Ошибка подготовки фотографий')}};
   wizardBack.onclick=()=>{if(internshipWizardIndex>0){internshipWizardIndex--;renderInternship()}};
-  wizardNext.onclick=async()=>{if((internshipWizardFiles[cat.name]||[]).length!==expected)return toast('Сначала прикрепите все '+expected+' фотографий');if(internshipWizardIndex<categories.length-1){internshipWizardIndex++;renderInternship();return}if(!categories.every(x=>(internshipWizardFiles[x.name]||[]).length===x.count*x.screenshots))return toast('Заполните все разделы стажировки');const fullBytes=categories.reduce((n,x)=>n+(internshipWizardFiles[x.name]||[]).reduce((a,file)=>a+file.size,0),0);if(fullBytes>70*1024*1024)return toast('Весь комплект превышает 70 МБ. Уменьшите число или размер фотографий.');if(!confirm('Отправить весь комплект стажировки на проверку?\nРазделов: '+categories.length+'\nЗаданий: '+totalTasks+'\nФотографий: '+totalPhotos))return;const data=new FormData();data.append('manifest',JSON.stringify(categories.map(x=>({name:x.name,count:x.count,screenshots:x.screenshots,title:x.title}))));categories.forEach(x=>internshipWizardFiles[x.name].forEach(file=>data.append('photos',file)));const btn=$('#wizardNext');if(!btn)return;btn.disabled=true;btn.textContent='ОТПРАВКА…';try{btn.textContent='ОТПРАВЛЯЕМ ФОТО…';await api('/api/internship/submit-bundle',{method:'POST',body:data});internshipWizardFiles={};internshipWizardIndex=0;toast('Весь комплект отправлен на проверку');await renderInternship()}catch(e){console.error('Internship bundle upload failed',e);toast(e.message||'Не удалось отправить комплект. Фотографии сохранены — можно повторить.');btn.disabled=false;btn.textContent='ПОВТОРИТЬ ОТПРАВКУ'}};
+  wizardNext.onclick=async()=>{if((internshipWizardFiles[cat.name]||[]).length!==expected)return toast('Сначала прикрепите все '+expected+' фотографий');if(internshipWizardIndex<categories.length-1){internshipWizardIndex++;renderInternship();return}if(!categories.every(x=>(internshipWizardFiles[x.name]||[]).length===x.count*x.screenshots))return toast('Заполните все разделы стажировки');const fullBytes=categories.reduce((n,x)=>n+(internshipWizardFiles[x.name]||[]).reduce((a,file)=>a+file.size,0),0);if(fullBytes>70*1024*1024)return toast('Весь комплект превышает 70 МБ. Уменьшите число или размер фотографий.');if(!confirm('Отправить весь комплект стажировки на проверку?\nРазделов: '+categories.length+'\nЗаданий: '+totalTasks+'\nФотографий: '+totalPhotos))return;const data=new FormData();data.append('manifest',JSON.stringify(categories.map(x=>({name:x.name,count:x.count,screenshots:x.screenshots,title:x.title}))));categories.forEach(x=>internshipWizardFiles[x.name].forEach(file=>data.append('photos',file)));const btn=$('#wizardNext');if(!btn)return;btn.disabled=true;btn.textContent='ОТПРАВКА…';try{btn.textContent='ПОДКЛЮЧАЕМСЯ К СЕРВЕРУ…';await waitForServer();btn.textContent='ОТПРАВЛЯЕМ ФОТО…';await api('/api/internship/submit-bundle',{method:'POST',body:data});internshipWizardFiles={};internshipWizardIndex=0;toast('Весь комплект отправлен на проверку');await renderInternship()}catch(e){console.error('Internship bundle upload failed',e);toast(e.message||'Не удалось отправить комплект. Фотографии сохранены — можно повторить.');btn.disabled=false;btn.textContent='ПОВТОРИТЬ ОТПРАВКУ'}};
  }catch(e){$('#app').innerHTML=shell('СТАЖИРОВКА','Не удалось загрузить данные',e.message,'')}
 }
 async function renderReviews(){
