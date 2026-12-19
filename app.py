@@ -467,7 +467,7 @@ async def internship_submit_bundle(req:Request,manifest:str=Form(...),photos:lis
     total_bytes+=len(data)
     if not ext or not data or len(data)>8*1024*1024 or not valid_image(data,photo.content_type):
      raise HTTPException(400,"Каждый файл должен быть корректным JPG, PNG или WEBP до 8 МБ.")
-    if total_bytes>160*1024*1024:raise HTTPException(413,"Общий размер комплекта не должен превышать 160 МБ.")
+    if total_bytes>75*1024*1024:raise HTTPException(413,"Общий размер комплекта после сжатия не должен превышать 75 МБ. Уменьшите размер фото и повторите отправку.")
     name=secrets.token_hex(20)+ext
     if DATABASE_URL:media_records.append((name,photo.content_type,data,submitted))
     else:await run_in_threadpool((UPLOADS/name).write_bytes,data)
