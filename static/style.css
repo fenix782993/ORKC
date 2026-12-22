@@ -403,3 +403,15 @@ html,body,button,a,[role="button"],input,select,textarea{cursor:url("data:image/
 .org-chart-two-rows .org-leadership-top .org-people{justify-items:center}
 .org-chart-two-rows .org-leadership-top .org-person{max-width:430px}
 @media(prefers-reduced-motion:reduce){.discipline-card{animation:none}}
+
+/* ORLS neon contrast upgrade */
+:root{--orls-neon-cyan:#62e7ff;--orls-neon-violet:#b46cff;--orls-neon-pink:#ff5ac8;--orls-neon-blue:#6598ff}
+.panel,.criteria-card,.management-person,.reference-stat,.request-row{border-color:rgba(117,190,255,.22);box-shadow:0 12px 34px rgba(0,0,0,.28),0 0 18px rgba(104,126,255,.055),inset 0 1px rgba(255,255,255,.055)}
+.criteria-card{position:relative;overflow:hidden;background:radial-gradient(ellipse at 0 0,rgba(101,152,255,.16),transparent 52%),linear-gradient(145deg,rgba(25,25,58,.96),rgba(9,14,34,.98));border:1px solid rgba(126,170,255,.32);box-shadow:0 12px 34px rgba(0,0,0,.3),0 0 22px rgba(101,152,255,.09),inset 0 1px rgba(255,255,255,.08);transition:border-color .2s,box-shadow .2s,transform .2s}
+.criteria-card:hover{border-color:rgba(98,231,255,.62);box-shadow:0 16px 38px rgba(0,0,0,.32),0 0 24px rgba(98,231,255,.13),0 0 38px rgba(180,108,255,.08);transform:translateY(-2px)}
+.criteria-head b,.section-kicker{color:#b9eaff;text-shadow:0 0 12px rgba(98,231,255,.35)}
+.criteria-fields .input,.criteria-fields textarea{background:rgba(5,12,29,.88)!important;border:1px solid rgba(118,163,255,.32)!important;color:#f3f6ff!important;box-shadow:inset 0 1px 8px rgba(0,0,0,.25);transition:border-color .18s,box-shadow .18s}
+.criteria-fields .input:focus,.criteria-fields textarea:focus{outline:none;border-color:var(--orls-neon-cyan)!important;box-shadow:0 0 0 3px rgba(98,231,255,.12),0 0 18px rgba(98,231,255,.17)}
+#saveProgram{background:linear-gradient(100deg,#8c42e8,#d33baf 55%,#6e67ff);border:1px solid rgba(255,255,255,.24);box-shadow:0 0 16px rgba(192,67,255,.35),0 0 32px rgba(101,152,255,.16);color:white}
+#addCriterion{border:1px solid rgba(98,231,255,.38);color:#bdefff;background:rgba(60,125,190,.12);box-shadow:0 0 14px rgba(98,231,255,.08)}
+.criteria-list{gap:18px}
