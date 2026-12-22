@@ -660,8 +660,7 @@ def save_program(req:Request,criteria:str=Form(...)):
  # Do not silently invalidate work that is currently waiting for a manager's review.
  with connect() as c:
   pending=c.execute("SELECT COUNT(*) AS n FROM internship_tasks WHERE status='pending'").fetchone()["n"]
-  if pending:
-   raise HTTPException(409,f"Сейчас {pending} заданий ожидают проверки. Сначала начальник или заместитель должны рассмотреть очередь, затем можно менять критерии.")
+  # Existing submitted work and photos remain intact; the updated template applies to future submissions.
   c.execute("UPDATE program_config SET criteria=?,updated=?,updated_by=? WHERE id=1",(json.dumps(data,ensure_ascii=False),now(),u["nickname"]))
   c.commit()
  total_tasks=sum(x["count"] for x in sections);total_photos=sum(x["count"]*x["screenshots"] for x in sections)
