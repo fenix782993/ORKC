@@ -1238,6 +1238,9 @@ CHRISTMAS_QUESTIONS=[
  {"q":"Что будет, если встряхнуть хорошо нагретую бутылку шампанского?","a":["Ничего","Красивый фейерверк и, возможно, разбитая люстра","Жидкость превратится в лёд"],"correct":1}
 ]
 CHRISTMAS_PRIZES=[50000,75000,100000,125000,150000,200000,250000,300000]
+def public_christmas_question(i):
+ q=CHRISTMAS_QUESTIONS[i]
+ return {"q":q["q"],"a":q["a"]}
 def christmas_draw(correct):
  weights=[42,20,14,9,7,5,2,1]
  for _ in range(max(0,min(5,int(correct)))):
@@ -1253,7 +1256,7 @@ def christmas_status(req:Request):
  u=require_user(req)
  with connect() as c:r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
  if not r:return {"played":False,"state":"new"}
- return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
+ return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"],"question":public_christmas_question(int(r["question_index"])) if r["state"]=="quiz" and int(r["question_index"])<5 else None,"seconds_left":max(0,15-(time.time()-float(r["question_started"]))) if r["state"]=="quiz" else 0}
 @app.post("/api/christmas/start")
 def christmas_start(req:Request):
  u=require_user(req)
@@ -1262,7 +1265,7 @@ def christmas_start(req:Request):
   if r:return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
   c.execute("INSERT INTO christmas_gifts(user_id,question_index,correct_count,state,question_started,created) VALUES(?,0,0,'quiz',?,?)",(u["id"],time.time(),now()))
   c.commit()
- return {"played":True,"state":"quiz","question_index":0,"correct_count":0,"question":CHRISTMAS_QUESTIONS[0],"seconds":15}
+ return {"played":True,"state":"quiz","question_index":0,"correct_count":0,"question":public_christmas_question(0),"seconds":15}
 @app.post("/api/christmas/answer")
 async def christmas_answer(req:Request):
  u=require_user(req)
@@ -1280,7 +1283,7 @@ async def christmas_answer(req:Request):
    c.execute("UPDATE christmas_gifts SET question_index=?,correct_count=?,state='gifts' WHERE user_id=?",(next_idx,count,u["id"]));c.commit()
    return {"correct":bool(correct),"correct_answer":CHRISTMAS_QUESTIONS[idx]["correct"],"finished":True,"correct_count":count}
   c.execute("UPDATE christmas_gifts SET question_index=?,correct_count=?,question_started=? WHERE user_id=?",(next_idx,count,time.time(),u["id"]));c.commit()
- return {"correct":bool(correct),"correct_answer":CHRISTMAS_QUESTIONS[idx]["correct"],"finished":False,"question_index":next_idx,"question":CHRISTMAS_QUESTIONS[next_idx],"seconds":15,"correct_count":count}
+ return {"correct":bool(correct),"correct_answer":CHRISTMAS_QUESTIONS[idx]["correct"],"finished":False,"question_index":next_idx,"question":public_christmas_question(next_idx),"seconds":15,"correct_count":count}
 @app.post("/api/christmas/choose")
 async def christmas_choose(req:Request):
  u=require_user(req)
