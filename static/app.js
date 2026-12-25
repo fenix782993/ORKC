@@ -285,7 +285,7 @@ async function renderManagementBase(){
   $$('[data-presence-profile]').forEach(btn=>btn.onclick=()=>personDossier(btn.dataset.presenceProfile));
  }catch(e){toast(e.message)}
 }
-async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'issue-reprimand':return renderIssueReprimand();case'blacklist':return renderBlacklist();case'notifications':return renderNotifications();case'activity':return renderActivity();case'management':return renderManagement();default:currentPage='home';return renderHome()}}
+async function renderPage(){setNav();switch(currentPage){case'home':return renderHome();case'internship':return renderInternship();case'reviews':return renderReviews();case'roster':return renderRoster();case'requests':return renderRequests();case'structure':return renderStructure();case'profile':return renderProfile();case'reprimands':return renderReprimands();case'issue-reprimand':return renderIssueReprimand();case'blacklist':return renderBlacklist();case'notifications':return renderNotifications();case'activity':return renderActivity();case'management':return renderManagement();case'christmas':return renderChristmas();default:currentPage='home';return renderHome()}}
 let internshipDraftFiles={};
 let internshipWizardFiles={};
 let internshipWizardIndex=0;
@@ -534,4 +534,65 @@ async function renderIssueReprimand(){
   $('#app').innerHTML=shell('ДИСЦИПЛИНА / РУКОВОДСТВО','Выдать выговор','Укажите статью ВУ и нарушение. Сотрудник сможет отправить единый фотоотчёт для снятия выговора.','<div class="panel pad issue-reprimand-panel"><label>Сотрудник<select class="input" id="issueDiscUser"><option value="">Выберите сотрудника</option>'+opts+'</select></label><label>Статья ВУ<input class="input" id="issueDiscArticle" maxlength="80" placeholder="Например: 3.1 ВУ"></label><label>Нарушение и обстоятельства<textarea class="input" id="issueDiscDetails" rows="4" maxlength="2000" placeholder="Опишите нарушение"></textarea></label><button class="red-btn" id="issueDiscSubmit">ВЫДАТЬ ВЫГОВОР</button></div>');
   $('#issueDiscSubmit').onclick=async()=>{const uid=$('#issueDiscUser').value;if(!uid)return toast('Выберите сотрудника');try{const r=await api('/api/admin/reprimands/issue',{method:'POST',body:formData({uid,article:$('#issueDiscArticle').value,details:$('#issueDiscDetails').value})});toast('Выговор №'+r.id+' выдан. КД и сроков нет.');navPage('reprimands')}catch(e){toast(e.message)}};
  }catch(e){toast(e.message)}
+}
+
+
+let xmasTimer=null,xmasBusy=false,xmasAudio=null;
+function xmasSound(kind='tap'){
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  xmasAudio=xmasAudio||new C();if(xmasAudio.state==='suspended')xmasAudio.resume();
+  const notes=kind==='win'?[523.25,659.25,783.99,1046.5]:kind==='good'?[659.25,783.99]:kind==='bad'?[220,196]:[587.33,739.99];
+  notes.forEach((freq,i)=>{const o=xmasAudio.createOscillator(),g=xmasAudio.createGain();o.type='sine';o.frequency.value=freq;g.gain.setValueAtTime(.0001,xmasAudio.currentTime+i*.12);g.gain.exponentialRampToValueAtTime(.07,xmasAudio.currentTime+i*.12+.025);g.gain.exponentialRampToValueAtTime(.0001,xmasAudio.currentTime+i*.12+.22);o.connect(g);g.connect(xmasAudio.destination);o.start(xmasAudio.currentTime+i*.12);o.stop(xmasAudio.currentTime+i*.12+.24)});
+ }catch(e){}
+}
+function stopXmasTimer(){if(xmasTimer){clearInterval(xmasTimer);xmasTimer=null}}
+async function renderChristmas(){
+ stopXmasTimer();xmasBusy=false;
+ try{
+  let d=await api('/api/christmas');
+  if(currentPage!=='christmas')return;
+  const banner='<div class="xmas-banner"><div class="xmas-snow">❄ ✦ ❄ ✧ ❄</div><div class="xmas-kicker">AMAZING ONLINE · ОРЛС</div><h2>НОВОГОДНЕЕ ЧУДО</h2><p>Пять вопросов · 15 секунд на каждый · три подарка в финале</p><div class="xmas-lights">✦ ✧ ✦ ✧ ✦</div></div>';
+  if(!d.played){
+   $('#app').innerHTML=shell('НОВОГОДНЯЯ АКЦИЯ','Новогодние подарки','Проверьте себя в праздничной викторине и выберите один из трёх сюрпризов.',banner+'<div class="xmas-intro panel pad"><div class="xmas-big-gift">🎁</div><h3>Подарок уже ждёт!</h3><p>Ответьте на 5 вопросов. На каждый даётся ровно 15 секунд. За правильные ответы шанс получить крупный приз становится выше.</p><p class="xmas-prize-range">ПРИЗЫ ОТ 50 000 ДО 300 000 ИГРОВОЙ ВАЛЮТЫ</p><button class="xmas-start" id="xmasStart">ОТКРЫТЬ НОВОГОДНЮЮ ВИКТОРИНУ</button><small>Участие однократное. Не обновляйте страницу во время вопроса.</small></div>');
+   $('#xmasStart').onclick=async()=>{try{xmasSound();const started=await api('/api/christmas/start',{method:'POST'});renderChristmasQuestion(started.question,0,15)}catch(e){toast(e.message)}};
+   return;
+  }
+  if(d.state==='completed'){renderXmasResult(d.reward);return}
+  if(d.state==='gifts'){renderXmasGifts();return}
+  renderChristmasQuestion(d.question,d.question_index,d.seconds_left??15);
+ }catch(e){if(currentPage==='christmas')$('#app').innerHTML=shell('НОВОГОДНЯЯ АКЦИЯ','Новогодние подарки','', '<div class="panel pad"><p class="empty">'+esc(e.message)+'</p><button class="ghost-btn" id="xmasRetry">ПОВТОРИТЬ</button></div>');$('#xmasRetry')?.addEventListener('click',renderChristmas)}
+}
+function renderChristmasQuestion(q,index,seconds){
+ if(!q){renderChristmas();return}
+ const choices=q.a||[];
+ $('#app').innerHTML=shell('НОВОГОДНЯЯ АКЦИЯ','Новогодняя викторина','Отвечайте быстро — время ограничено.', '<div class="xmas-banner compact"><div class="xmas-snow">❄ ✦ ❄ ✧ ❄</div><div class="xmas-kicker">ПРАЗДНИЧНЫЙ КВИЗ</div><h2>ПУТЬ К ПОДАРКУ</h2><p>Каждый правильный ответ увеличивает шанс на крупный приз.</p></div><div class="xmas-quiz panel pad"><div class="xmas-progress"><span>ВОПРОС '+(index+1)+' / 5</span><b id="xmasTimer">'+Math.ceil(seconds)+'</b></div><div class="xmas-track"><i style="width:'+((index)/5*100)+'%"></i></div><h3>'+esc(q.q)+'</h3><div class="xmas-answers">'+choices.map((a,i)=>'<button class="xmas-answer" data-answer="'+i+'"><span>'+String.fromCharCode(1040+i)+'</span>'+esc(a)+'</button>').join('')+'</div><div id="xmasFeedback" class="xmas-feedback">Выберите правильный ответ до окончания времени.</div></div>');
+ let left=Math.max(0,Math.min(15,Number(seconds)||0));let done=false;
+ const update=()=>{const el=$('#xmasTimer');if(el)el.textContent=Math.ceil(left);};
+ update();stopXmasTimer();
+ const tick=()=>{left=Math.max(0,left-0.1);update();if(left<=0&&!done)submit(-1)};
+ xmasTimer=setInterval(tick,100);
+ async function submit(choice){
+  if(done||xmasBusy)return;done=true;xmasBusy=true;stopXmasTimer();
+  const buttons=$$('.xmas-answer');buttons.forEach(b=>b.disabled=true);
+  try{
+   const result=await api('/api/christmas/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({choice})});
+   const correct=!!result.correct,correctIdx=result.correct_answer;
+   buttons.forEach((b,i)=>{if(i===correctIdx)b.classList.add('correct');else if(i===choice&&!correct)b.classList.add('wrong')});
+   const fb=$('#xmasFeedback');if(fb)fb.innerHTML=choice<0?'<b class="xmas-red">Время вышло!</b> Правильный ответ подсвечен зелёным.':correct?'<b class="xmas-green">Верно! Отличная работа!</b>':'<b class="xmas-red">Неверно!</b> Правильный ответ подсвечен зелёным.';
+   xmasSound(correct?'good':'bad');xmasBusy=false;
+   setTimeout(()=>{if(currentPage!=='christmas')return;if(result.finished)renderXmasGifts();else renderChristmasQuestion(result.question,result.question_index,15)},1100);
+  }catch(e){xmasBusy=false;done=false;toast(e.message)}
+ }
+ $$('.xmas-answer').forEach(b=>b.onclick=()=>submit(Number(b.dataset.answer)));
+}
+function renderXmasGifts(){
+ stopXmasTimer();
+ $('#app').innerHTML=shell('НОВОГОДНЯЯ АКЦИЯ','Выберите подарок','Перед вами три запечатанных подарка. Только один выбор — и приз ваш.', '<div class="xmas-banner compact"><div class="xmas-snow">❄ ✦ ❄ ✧ ❄</div><div class="xmas-kicker">ФИНАЛЬНЫЙ СЮРПРИЗ</div><h2>ЧТО СКРЫВАЕТСЯ ВНУТРИ?</h2><p>Выберите один подарок. После открытия изменить выбор нельзя.</p></div><div class="xmas-gifts"><button class="xmas-gift" data-gift="0"><span>🎁</span><b>ПОДАРОК №1</b><small>Нажмите, чтобы открыть</small></button><button class="xmas-gift" data-gift="1"><span>🎁</span><b>ПОДАРОК №2</b><small>Нажмите, чтобы открыть</small></button><button class="xmas-gift" data-gift="2"><span>🎁</span><b>ПОДАРОК №3</b><small>Нажмите, чтобы открыть</small></button></div><p class="xmas-note">🎄 Каждый подарок содержит случайную сумму от 50 000 до 300 000.</p>');
+ $$('.xmas-gift').forEach(b=>b.onclick=async()=>{if(xmasBusy)return;xmasBusy=true;$$('.xmas-gift').forEach(x=>x.disabled=true);b.classList.add('opening');xmasSound('win');try{const r=await api('/api/christmas/choose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:Number(b.dataset.gift)})});setTimeout(()=>renderXmasResult(r.reward),900)}catch(e){xmasBusy=false;toast(e.message);$$('.xmas-gift').forEach(x=>x.disabled=false)}});
+}
+function renderXmasResult(reward){
+ stopXmasTimer();xmasBusy=false;
+ $('#app').innerHTML=shell('НОВОГОДНЯЯ АКЦИЯ','Ваш подарок открыт!','Поздравляем с наступающим Новым годом!', '<div class="xmas-banner"><div class="xmas-snow">❄ ✦ ❄ ✧ ❄</div><div class="xmas-kicker">ПОЗДРАВЛЯЕМ!</div><h2>С НОВЫМ ГОДОМ!</h2><p>Пусть этот год принесёт удачу и большие победы!</p></div><div class="xmas-result panel pad"><div class="xmas-open-gift">🎁</div><div class="xmas-result-label">ВАШ ВЫИГРЫШ</div><div class="xmas-amount">+'+Number(reward||0).toLocaleString('ru-RU')+'</div><div class="xmas-currency">ИГРОВОЙ ВАЛЮТЫ</div><div class="xmas-claim"><b>Как получить приз</b><p>Подойдите в игре к <strong>Fenix_Rudcov</strong> для получения выигрыша.</p><p>Отправьте скриншот в информационную группу с сообщением:</p><code>#Подарок '+esc(user?.nickname||'НИК')+' и скрин</code></div><div class="xmas-confetti">✦ ❄ ✧ 🎄 ✦ ❄</div><small>Ваш результат сохранён в уведомлениях личного кабинета.</small></div>');
+ xmasSound('win');
 }
