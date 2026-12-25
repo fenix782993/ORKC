@@ -1,4 +1,4 @@
-import os,sqlite3,hashlib,secrets,hmac,json,logging,base64,zlib,asyncio
+import os,sqlite3,hashlib,secrets,hmac,json,logging,base64,zlib,asyncio,time
 from pathlib import Path
 from datetime import datetime,timezone
 import requests
@@ -204,6 +204,8 @@ CREATE TABLE IF NOT EXISTS achievements(id INTEGER PRIMARY KEY AUTOINCREMENT,use
    c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
   else:
    c.execute("CREATE TABLE IF NOT EXISTS employee_presence(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,activity_status TEXT NOT NULL DEFAULT 'active',until_date TEXT,note TEXT NOT NULL DEFAULT '',updated_by TEXT,updated_at TEXT)")
+  if DATABASE_URL:c.execute("CREATE TABLE IF NOT EXISTS christmas_gifts(user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,question_index INTEGER NOT NULL DEFAULT 0,correct_count INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'quiz',question_started DOUBLE PRECISION NOT NULL,choices TEXT,reward INTEGER,created TEXT NOT NULL,completed TEXT)")
+  else:c.execute("CREATE TABLE IF NOT EXISTS christmas_gifts(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,question_index INTEGER NOT NULL DEFAULT 0,correct_count INTEGER NOT NULL DEFAULT 0,state TEXT NOT NULL DEFAULT 'quiz',question_started REAL,choices TEXT,reward INTEGER,created TEXT NOT NULL,completed TEXT)")
   c.commit()
   pw=os.getenv("OWNER_PASSWORD","")
   if pw and not c.execute("SELECT id FROM users WHERE nickname=?",(OWNER,)).fetchone():
@@ -1226,3 +1228,74 @@ def award_achievement(req:Request,uid:int=Form(...),name:str=Form(...),reason:st
   c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(uid,"Получено достижение: "+chosen[0],reason,"success",now()));c.commit()
  audit(actor["nickname"],target["nickname"],"Выдано достижение",chosen[0]+" · "+reason)
  return {"ok":True}
+
+
+CHRISTMAS_QUESTIONS=[
+ {"q":"Что «одето» в шубу и лежит на праздничном столе?","a":["Снеговик","Селёдка","Дед Мороз"],"correct":1},
+ {"q":"Что появляется на столе быстрее всего?","a":["Мандарины","Оливье","Ожидание выходных"],"correct":2},
+ {"q":"Как называют человека, который 31 декабря обещает «больше не есть после шести», а в 23:00 просит ещё кусочек?","a":["Диетолог","Реалист","Участник новогоднего застолья"],"correct":2},
+ {"q":"Чем отличается Санта-Клаус от Деда Мороза?","a":["Санта ездит на оленях, а Дед Мороз — на тройке","У Санты красная шуба, а у Деда Мороза — синяя","Санта оставляет подарки в носках, а Дед Мороз — в сапогах"],"correct":0},
+ {"q":"Что будет, если встряхнуть хорошо нагретую бутылку шампанского?","a":["Ничего","Красивый фейерверк и, возможно, разбитая люстра","Жидкость превратится в лёд"],"correct":1}
+]
+CHRISTMAS_PRIZES=[50000,75000,100000,125000,150000,200000,250000,300000]
+def christmas_draw(correct):
+ weights=[42,20,14,9,7,5,2,1]
+ for _ in range(max(0,min(5,int(correct)))):
+  weights=[max(1,w-i) for i,w in enumerate(weights)]
+  weights[-1]+=2
+ pick=secrets.randbelow(sum(weights))
+ for amount,weight in zip(CHRISTMAS_PRIZES,weights):
+  if pick<weight:return amount
+  pick-=weight
+ return 50000
+@app.get("/api/christmas")
+def christmas_status(req:Request):
+ u=require_user(req)
+ with connect() as c:r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
+ if not r:return {"played":False,"state":"new"}
+ return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
+@app.post("/api/christmas/start")
+def christmas_start(req:Request):
+ u=require_user(req)
+ with connect() as c:
+  r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
+  if r:return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
+  c.execute("INSERT INTO christmas_gifts(user_id,question_index,correct_count,state,question_started,created) VALUES(?,0,0,'quiz',?,?)",(u["id"],time.time(),now()))
+  c.commit()
+ return {"played":True,"state":"quiz","question_index":0,"correct_count":0,"question":CHRISTMAS_QUESTIONS[0],"seconds":15}
+@app.post("/api/christmas/answer")
+async def christmas_answer(req:Request):
+ u=require_user(req)
+ try:body=await req.json();choice=int(body.get("choice",-1))
+ except Exception:raise HTTPException(400,"Некорректный ответ.")
+ with connect() as c:
+  r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
+  if not r or r["state"]!="quiz":raise HTTPException(409,"Викторина уже завершена.")
+  idx=int(r["question_index"])
+  if idx<0 or idx>=len(CHRISTMAS_QUESTIONS):raise HTTPException(409,"Некорректный номер вопроса.")
+  elapsed=max(0,time.time()-float(r["question_started"]))
+  correct=elapsed<=15 and choice==CHRISTMAS_QUESTIONS[idx]["correct"]
+  count=int(r["correct_count"])+(1 if correct else 0);next_idx=idx+1
+  if next_idx>=len(CHRISTMAS_QUESTIONS):
+   c.execute("UPDATE christmas_gifts SET question_index=?,correct_count=?,state='gifts' WHERE user_id=?",(next_idx,count,u["id"]));c.commit()
+   return {"correct":bool(correct),"correct_answer":CHRISTMAS_QUESTIONS[idx]["correct"],"finished":True,"correct_count":count}
+  c.execute("UPDATE christmas_gifts SET question_index=?,correct_count=?,question_started=? WHERE user_id=?",(next_idx,count,time.time(),u["id"]));c.commit()
+ return {"correct":bool(correct),"correct_answer":CHRISTMAS_QUESTIONS[idx]["correct"],"finished":False,"question_index":next_idx,"question":CHRISTMAS_QUESTIONS[next_idx],"seconds":15,"correct_count":count}
+@app.post("/api/christmas/choose")
+async def christmas_choose(req:Request):
+ u=require_user(req)
+ try:body=await req.json();choice=int(body.get("choice",-1))
+ except Exception:raise HTTPException(400,"Выберите подарок.")
+ if choice not in (0,1,2):raise HTTPException(400,"Выберите один из трёх подарков.")
+ with connect() as c:
+  r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
+  if not r:raise HTTPException(404,"Викторина не найдена.")
+  if r["state"]=="completed":return {"reward":r["reward"],"completed":True}
+  if r["state"]!="gifts":raise HTTPException(409,"Сначала ответьте на все вопросы.")
+  choices=json.loads(r["choices"]) if r["choices"] else [christmas_draw(r["correct_count"]) for _ in range(3)]
+  reward=int(choices[choice])
+  c.execute("UPDATE christmas_gifts SET state='completed',choices=?,reward=?,completed=? WHERE user_id=?",(json.dumps(choices),reward,now(),u["id"]))
+  c.execute("INSERT INTO notifications(user_id,title,body,kind,created) VALUES(?,?,?,?,?)",(u["id"],"Новогодний подарок открыт!",f"Вам выпало {reward:,} игровой валюты. Для получения подойдите в игре к Fenix_Rudcov и отправьте скриншот в информационную группу с текстом: #Подарок {u['nickname']} и скрин.","success",now()))
+  c.execute("INSERT INTO audit(actor,target,action,details,created) VALUES(?,?,?,?,?)",("Новогодняя акция",u["nickname"],"Открыл новогодний подарок",f"{reward} игровой валюты; правильных ответов: {r['correct_count']}",now()))
+  c.commit()
+ return {"reward":reward,"completed":True,"nickname":u["nickname"]}
