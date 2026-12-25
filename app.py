@@ -1262,8 +1262,9 @@ def christmas_start(req:Request):
  u=require_user(req)
  with connect() as c:
   r=c.execute("SELECT * FROM christmas_gifts WHERE user_id=?",(u["id"],)).fetchone()
-  if r:return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
-  c.execute("INSERT INTO christmas_gifts(user_id,question_index,correct_count,state,question_started,created) VALUES(?,0,0,'quiz',?,?)",(u["id"],time.time(),now()))
+  if r and not is_owner(u):return {"played":True,"state":r["state"],"question_index":r["question_index"],"correct_count":r["correct_count"],"choices":json.loads(r["choices"]) if r["choices"] else None,"reward":r["reward"]}
+  if r and is_owner(u):c.execute("UPDATE christmas_gifts SET question_index=0,correct_count=0,state='quiz',question_started=?,choices=NULL,reward=NULL,completed=NULL,created=? WHERE user_id=?",(time.time(),now(),u["id"]))
+  elif not r:c.execute("INSERT INTO christmas_gifts(user_id,question_index,correct_count,state,question_started,created) VALUES(?,0,0,'quiz',?,?)",(u["id"],time.time(),now()))
   c.commit()
  return {"played":True,"state":"quiz","question_index":0,"correct_count":0,"question":public_christmas_question(0),"seconds":15}
 @app.post("/api/christmas/answer")
