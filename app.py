@@ -1237,7 +1237,7 @@ CHRISTMAS_QUESTIONS=[
  {"q":"Чем отличается Санта-Клаус от Деда Мороза?","a":["Санта ездит на оленях, а Дед Мороз — на тройке","У Санты красная шуба, а у Деда Мороза — синяя","Санта оставляет подарки в носках, а Дед Мороз — в сапогах"],"correct":0},
  {"q":"Что будет, если встряхнуть хорошо нагретую бутылку шампанского?","a":["Ничего","Красивый фейерверк и, возможно, разбитая люстра","Жидкость превратится в лёд"],"correct":1}
 ]
-CHRISTMAS_PRIZES=[50000,75000,100000,125000,150000,200000,250000,300000]
+CHRISTMAS_PRIZE_BANDS=[(25000,79999),(80000,119999),(120000,159999),(160000,199999),(200000,229999),(230000,259999),(260000,279999),(280000,300000)]
 def public_christmas_question(i):
  q=CHRISTMAS_QUESTIONS[i]
  return {"q":q["q"],"a":q["a"]}
@@ -1247,10 +1247,10 @@ def christmas_draw(correct):
   weights=[max(1,w-i) for i,w in enumerate(weights)]
   weights[-1]+=2
  pick=secrets.randbelow(sum(weights))
- for amount,weight in zip(CHRISTMAS_PRIZES,weights):
-  if pick<weight:return amount
+ for (low,high),weight in zip(CHRISTMAS_PRIZE_BANDS,weights):
+  if pick<weight:return low+secrets.randbelow(high-low+1)
   pick-=weight
- return 50000
+ return 67386
 @app.get("/api/christmas")
 def christmas_status(req:Request):
  u=require_user(req)
