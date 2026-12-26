@@ -770,3 +770,77 @@ html,body,button,a,[role="button"],input,select,textarea,.org-person,.nav-item{
 .org-chain-node.org-curator .org-person-info .role-name.role-curator{
   color:#F59E0B!important;-webkit-text-fill-color:#F59E0B!important;
 }
+
+
+/* ═══ ЗИМНЕЕ ОБНОВЛЕНИЕ ОРЛС · праздничная палитра ═══ */
+:root{
+ --bg:#080d16;--panel:rgba(15,25,39,.88);--panel2:rgba(21,34,48,.94);
+ --line:rgba(213,229,244,.15);--red:#d94750;--red2:#9f2635;
+ --text:#f7f5ef;--muted:#b0bac7;--green:#69c89a;
+ --accent:#e2bd78;--accent2:#83b8d4;
+ --winter-gold:#e5c58c;--winter-ice:#a9d4e8;--winter-pine:#244b42;
+}
+html,body{
+ background:
+  radial-gradient(ellipse at 85% 0%,rgba(160,45,55,.18),transparent 38%),
+  radial-gradient(ellipse at 5% 90%,rgba(47,102,93,.16),transparent 42%),
+  linear-gradient(145deg,#090e17,#101a25 55%,#0b111b)!important;
+}
+body:before{
+ content:"";position:fixed;inset:-120px 0 0;z-index:2;pointer-events:none;opacity:.46;
+ background-image:
+  radial-gradient(2px 2px at 35px 45px,#fff 98%,transparent),
+  radial-gradient(1.5px 1.5px at 115px 135px,#d9edf8 98%,transparent),
+  radial-gradient(2px 2px at 205px 75px,#fff 98%,transparent),
+  radial-gradient(1px 1px at 275px 185px,#d9edf8 98%,transparent),
+  radial-gradient(2px 2px at 345px 115px,#fff 98%,transparent);
+ background-size:390px 230px;animation:orls-snow-fall 22s linear infinite;
+}
+@keyframes orls-snow-fall{from{transform:translateY(-40px)}to{transform:translateY(230px)}}
+.grain{opacity:.018}
+.ambient.a1{background:#9f3542;opacity:.12}.ambient.a2{background:#477e70;opacity:.13}
+.sidebar{
+ background:linear-gradient(180deg,rgba(17,27,39,.98),rgba(8,15,24,.98))!important;
+ border-right:1px solid rgba(218,190,139,.22)!important;
+ box-shadow:12px 0 44px rgba(0,0,0,.28),inset -1px 0 rgba(255,255,255,.025)!important;
+}
+.brand-mark{
+ background:linear-gradient(145deg,#a93443,#59303a)!important;
+ border:1px solid rgba(231,198,144,.55)!important;
+ box-shadow:0 0 24px rgba(198,76,78,.2),inset 0 1px #ffffff30!important;
+}
+.brand b{color:#f2dfbd!important;letter-spacing:.1em}
+.brand small{color:#b9c7d1!important}
+.nav-title{color:#c6a979!important;letter-spacing:.15em}
+.nav-item{color:#c4cbd1!important;border:1px solid transparent;transition:all .22s ease}
+.nav-item:hover{background:rgba(180,70,76,.12)!important;border-color:rgba(218,190,139,.16)!important;color:#fff!important}
+.nav-item.active{
+ background:linear-gradient(100deg,rgba(158,51,61,.32),rgba(55,91,83,.18))!important;
+ box-shadow:inset 3px 0 #e4c28b,0 5px 18px rgba(0,0,0,.12)!important;
+ border-color:rgba(226,194,139,.2)!important;color:#fff!important;
+}
+.nav-item.active i{color:#e9c98e!important}
+.nav-item em{color:#e4c28b!important}
+.content{position:relative;z-index:1}
+.topbar{border-color:rgba(226,194,139,.17)!important;color:#c8d1d8!important}
+h1,h2,h3,.page-title,.section-title{color:#f2dfc1!important}
+.panel,.stat,.card,.service,.question,.review-head,.profile-card,.hero-copy,.hero-visual,.reference-stat,.reference-activity,.reference-events,.reference-roster,.command-dashboard,.quick-card,.exam-one,.exam-gate,.result-card,.request-panel,.person-card,.org-group,.announcement-row,.calendar-card{
+ border-color:rgba(208,190,159,.16)!important;
+ background:linear-gradient(145deg,rgba(24,37,49,.91),rgba(12,22,32,.92))!important;
+ box-shadow:0 16px 38px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.035)!important;
+}
+.red-btn,.account-btn,.auth-submit{
+ background:linear-gradient(115deg,#9f303d,#71303a 60%,#315b50)!important;
+ border:1px solid rgba(231,197,143,.36)!important;
+ box-shadow:0 8px 22px rgba(116,37,47,.24),inset 0 1px #ffffff24!important;
+}
+.red-btn:hover,.account-btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.badge,.pill,.status-badge{border-color:rgba(226,194,139,.3)!important}
+input,textarea,select,.input{
+ background:rgba(5,12,20,.55)!important;border-color:rgba(183,203,216,.2)!important;color:#f6f1e7!important;
+}
+input:focus,textarea:focus,select:focus{border-color:rgba(226,194,139,.65)!important;box-shadow:0 0 0 3px rgba(226,194,139,.08)!important}
+.sidebar-bottom .online{border-color:rgba(226,194,139,.18)!important;background:rgba(255,255,255,.025)!important}
+.modal-card{border-color:rgba(226,194,139,.28)!important}
+::selection{background:rgba(173,61,72,.55);color:#fff}
+@media(prefers-reduced-motion:reduce){body:before{animation:none}.nav-item,.red-btn{transition:none}}
